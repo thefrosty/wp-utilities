@@ -26,6 +26,8 @@ use const PHP_URL_QUERY;
 
 /**
  * Class DisablePluginUpdateCheck
+ * Removes the current plugin from WordPress.org update checks. For plugins updated another way (e.g. with Composer),
+ * register it only for Composer installs with `Utils\Composer::isComposerInstall()`.
  * @package TheFrosty\WpUtilities\WpAdmin
  */
 class DisablePluginUpdateCheck extends AbstractHookProvider

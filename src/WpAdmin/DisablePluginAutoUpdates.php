@@ -18,6 +18,7 @@ use function sprintf;
  * Pairs with DisablePluginUpdateCheck for plugins that are updated another way (e.g. with Composer): that class
  * stops new WordPress.org update offers, while this one also keeps an offer that's already cached (for example from
  * before the site switched to Composer) from being installed automatically.
+ * Register both only for Composer installs with `Utils\Composer::isComposerInstall()`.
  * @package TheFrosty\WpUtilities\WpAdmin
  */
 class DisablePluginAutoUpdates extends AbstractHookProvider
