@@ -44,8 +44,13 @@ if (empty($posts)) {
         if ($count === 1) {
             $content .= '&nbsp;&nbsp;&nbsp;<span class="rss-date">' .
                 esc_html((string)$item->get_date(get_option('date_format'))) . '</span>';
+            // The excerpt (`<description>`/`<summary>`), falling back to the content (`<content:encoded>`/`<content>`).
+            $summary = (string)$item->get_description(true);
+            if (trim(wp_strip_all_tags($summary)) === '') {
+                $summary = (string)$item->get_content(true);
+            }
             $content .= '<div class="rssSummary">' .
-                esc_html(wp_strip_all_tags(wp_trim_words((string)$item->get_description(), 28))) . '</div>';
+                esc_html(wp_strip_all_tags(wp_trim_words($summary, 28))) . '</div>';
         }
         $content .= '</li>';
     }

@@ -170,6 +170,45 @@ XML;
         $this->assertStringNotContainsString('class="rss-date"', $html);
     }
 
+    public function testRestWidgetSummaryPrefersTheExcerpt(): void
+    {
+        $widget = $this->restWidget('https://example.com/wp-json/wp/v2/posts');
+        $post = static fn(array $fields): object => (object)array_merge([
+            'link' => 'https://example.com/hello/',
+            'title' => (object)['rendered' => 'Hello'],
+            'content' => (object)['rendered' => '<p>The full content.</p>'],
+        ], $fields);
+
+        $html = $this->renderRest($widget, [$post(['excerpt' => (object)['rendered' => '<p>The excerpt.</p>']])]);
+        $this->assertStringContainsString('<div class="rssSummary">The excerpt.</div>', $html);
+
+        // A missing or empty excerpt falls back to the content.
+        foreach ([[], ['excerpt' => (object)['rendered' => "<p></p>\n"]], ['excerpt' => (object)[]]] as $fields) {
+            $html = $this->renderRest($widget, [$post($fields)]);
+            $this->assertStringContainsString('<div class="rssSummary">The full content.</div>', $html);
+        }
+    }
+
+    public function testRssWidgetSummaryPrefersTheDescription(): void
+    {
+        $item = static fn(string $elements): string => '<item><title>Post</title><link>https://example.com/p</link>' .
+            '<pubDate>Thu, 19 Nov 2026 10:00:00 +0000</pubDate>' . $elements . '</item>';
+
+        $html = $this->renderRss($item(
+            '<description>The excerpt.</description><content:encoded><![CDATA[<p>The full content.</p>]]>' .
+            '</content:encoded>'
+        ));
+        $this->assertStringContainsString('<div class="rssSummary">The excerpt.</div>', $html);
+
+        // No (or an empty) description falls back to the content.
+        foreach (['', '<description></description>'] as $description) {
+            $html = $this->renderRss($item(
+                $description . '<content:encoded><![CDATA[<p>The full content.</p>]]></content:encoded>'
+            ));
+            $this->assertStringContainsString('<div class="rssSummary">The full content.</div>', $html);
+        }
+    }
+
     public function testSkipsTheWidgetWhenTheAllowFilterReturnsFalse(): void
     {
         $widget = new DashboardWidget([
@@ -186,6 +225,33 @@ XML;
             'blocked_widget',
             $GLOBALS['wp_meta_boxes']['dashboard']['normal']['core'] ?? []
         );
+    }
+
+    /**
+     * Render the RSS widget for a feed with the given `<item>` markup.
+     */
+    private function renderRss(string $item): string
+    {
+        $rss = '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" ' .
+            'xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Feed</title>' .
+            '<link>https://example.com/</link><description>d</description>' . $item . '</channel></rss>';
+        remove_all_filters('pre_http_request');
+        add_filter('pre_http_request', static fn(): array => [
+            'headers' => ['content-type' => 'application/rss+xml'],
+            'body' => $rss,
+            'response' => ['code' => 200, 'message' => 'OK'],
+            'cookies' => [],
+            'filename' => null,
+        ]);
+        $widget = new DashboardWidget([
+            // A unique URL per feed, so SimplePie's cache doesn't return an earlier one.
+            Widget::FEED_URL => 'https://example.com/rss-summary-' . wp_generate_password(8, false),
+            Widget::TYPE => Widget::TYPE_RSS,
+            Widget::WIDGET_ID => 'rss_widget',
+            Widget::WIDGET_NAME => 'RSS',
+        ]);
+
+        return new View()->retrieve('dashboard-widget/rss', ['instance' => $widget]);
     }
 
     private function restWidget(string $url): DashboardWidget
