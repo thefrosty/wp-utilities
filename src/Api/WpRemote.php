@@ -9,7 +9,6 @@ use WP_Error;
 use WP_Http;
 use function add_query_arg;
 use function apply_filters;
-use function apply_filters_deprecated;
 use function array_merge;
 use function esc_attr;
 use function esc_url_raw;
@@ -58,12 +57,6 @@ trait WpRemote
      * Filter: the request timeout in seconds. Default 2.
      */
     public const string FILTER_TIMEOUT = Plugin::TAG . '/wp_remote_timeout';
-
-    /**
-     * The timeout filter's previous (misspelled) name, still applied for back-compat.
-     * @deprecated 4.4.1 Use FILTER_TIMEOUT.
-     */
-    public const string FILTER_TIMEOUT_DEPRECATED = Plugin::TAG . 'wp_remote_timeout';
 
     /**
      * Get the remote GET request body.
@@ -246,12 +239,7 @@ trait WpRemote
     private function buildRequestArgs(array $args): array
     {
         $defaults = [
-            'timeout' => apply_filters_deprecated(
-                self::FILTER_TIMEOUT_DEPRECATED,
-                [apply_filters(self::FILTER_TIMEOUT, 2)],
-                '4.4.1',
-                self::FILTER_TIMEOUT
-            ),
+            'timeout' => apply_filters(self::FILTER_TIMEOUT, 2),
         ];
 
         // Keep falsy args: `blocking => false`, `redirection => 0`, `sslverify => false`, `body => ''` are meaningful.

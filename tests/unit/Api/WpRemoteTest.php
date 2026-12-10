@@ -226,7 +226,7 @@ class WpRemoteTest extends TestCase
         $this->assertSame(2, $sent['args']['timeout']);
     }
 
-    public function testTimeoutFilters(): void
+    public function testTimeoutFilter(): void
     {
         $sent = $this->captureRequestArgs();
 
@@ -234,21 +234,6 @@ class WpRemoteTest extends TestCase
         $this->remote->wpRemoteGet('https://example.com/get');
         remove_all_filters(WpRemoteTestDouble::FILTER_TIMEOUT);
         $this->assertSame(7, $sent['args']['timeout']);
-
-        // The old (misspelled) name still works, and is reported as deprecated.
-        $deprecated = [];
-        add_filter('deprecated_hook_trigger_error', '__return_false');
-        add_action('deprecated_hook_run', static function (string $hook) use (&$deprecated): void {
-            $deprecated[] = $hook;
-        });
-        add_filter(WpRemoteTestDouble::FILTER_TIMEOUT_DEPRECATED, static fn(): int => 9);
-        $this->remote->wpRemoteGet('https://example.com/get');
-        remove_all_filters(WpRemoteTestDouble::FILTER_TIMEOUT_DEPRECATED);
-        remove_all_filters('deprecated_hook_trigger_error');
-        remove_all_actions('deprecated_hook_run');
-
-        $this->assertSame(9, $sent['args']['timeout']);
-        $this->assertSame([WpRemoteTestDouble::FILTER_TIMEOUT_DEPRECATED], $deprecated);
         $this->assertSame('thefrosty/wp_utilities/wp_remote_timeout', WpRemoteTestDouble::FILTER_TIMEOUT);
     }
 
