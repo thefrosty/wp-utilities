@@ -75,8 +75,9 @@ trait Hash
             return $decrypted;
         }
 
-        $encryptor = self::getEncrypter($encryption_key);
-        if ($encryptor && self::useEncrypter()) {
+        // Only build the Encrypter when it's enabled: its constructor throws for a key that isn't exactly 32 bytes.
+        $encryptor = self::useEncrypter() ? self::getEncrypter($encryption_key) : null;
+        if ($encryptor) {
             try {
                 return $encryptor->decryptString($data);
             } catch (Throwable) {
@@ -123,8 +124,8 @@ trait Hash
         #[SensitiveParameter] mixed $data,
         #[SensitiveParameter] ?string $encryption_key = null
     ): string {
-        $encryptor = self::getEncrypter($encryption_key);
-        if ($encryptor && self::useEncrypter()) {
+        $encryptor = self::useEncrypter() ? self::getEncrypter($encryption_key) : null;
+        if ($encryptor) {
             return $encryptor->encryptString($data);
         }
 
