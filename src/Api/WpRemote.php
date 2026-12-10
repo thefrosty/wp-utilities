@@ -9,7 +9,6 @@ use WP_Error;
 use WP_Http;
 use function add_query_arg;
 use function apply_filters;
-use function array_filter;
 use function array_merge;
 use function esc_attr;
 use function esc_url_raw;
@@ -55,6 +54,11 @@ trait WpRemote
     public const string REST_PARAM_PER_PAGE = 'per_page';
 
     /**
+     * Filter: the request timeout in seconds. Default 2.
+     */
+    public const string FILTER_TIMEOUT = Plugin::TAG . '/wp_remote_timeout';
+
+    /**
      * Get the remote GET request body.
      * @param string $url The URL to make a remote request too.
      * @param array $args Additional request args.
@@ -88,14 +92,15 @@ trait WpRemote
     /**
      * Get the remote GET request body cached.
      * @param string $url
-     * @param int|null $expiration
+     * @param int|null $expiration Seconds until the cached body expires. Default (null) `DAY_IN_SECONDS`; 0 never
+     *  expires.
      * @param string|null $user_agent
      * @param string|null $version
      * @return false|mixed
      */
     public function retrieveBodyCached(
         string $url,
-        ?int $expiration = 0,
+        ?int $expiration = null,
         ?string $user_agent = null,
         ?string $version = null
     ): mixed {
@@ -234,9 +239,10 @@ trait WpRemote
     private function buildRequestArgs(array $args): array
     {
         $defaults = [
-            'timeout' => apply_filters(Plugin::TAG . 'wp_remote_timeout', 2),
+            'timeout' => apply_filters(self::FILTER_TIMEOUT, 2),
         ];
 
-        return array_filter(array_merge($defaults, $args));
+        // Keep falsy args: `blocking => false`, `redirection => 0`, `sslverify => false`, `body => ''` are meaningful.
+        return array_merge($defaults, $args);
     }
 }

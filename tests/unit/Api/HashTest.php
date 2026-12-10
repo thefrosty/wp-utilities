@@ -199,9 +199,37 @@ class HashTest extends TestCase
         $this->assertSame('legacy data', $this->hash->decrypt($legacy));
     }
 
+    /**
+     * The Illuminate Encrypter is only built when it's enabled: its constructor throws for a key that isn't exactly
+     * 32 bytes, which broke encrypt()/decrypt() whenever illuminate/encryption was installed.
+     */
+    public function testTheEncrypterIsNotBuiltWhenDisabled(): void
+    {
+        $hash = new HashWithThrowingEncrypter();
+        $encrypted = $hash->encrypt('secret', 'a key that is not 32 bytes');
+
+        $this->assertStringStartsWith('v2::', $encrypted);
+        $this->assertSame('secret', $hash->decrypt($encrypted, 'a key that is not 32 bytes'));
+    }
+
     public function testGetEncryptionKeyIsStable(): void
     {
         $method = $this->reflection->getMethod('getEncryptionKey');
         $this->assertSame($method->invoke($this->hash), $method->invoke($this->hash));
+    }
+}
+
+/**
+ * Class HashWithThrowingEncrypter
+ * Stands in for an installed illuminate/encryption rejecting the key: building the Encrypter throws.
+ * @package TheFrosty\WpUtilities\Tests\Api
+ */
+class HashWithThrowingEncrypter
+{
+    use Hash;
+
+    private static function getEncrypter(?string $key = null): ?Encrypter
+    {
+        throw new RuntimeException('Unsupported cipher or incorrect key length.');
     }
 }

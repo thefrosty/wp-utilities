@@ -29,6 +29,9 @@ trait WpQueryTrait
 
     /**
      * Return a new WP_Query object.
+     * Note: the default `post_status` is `['publish', 'future', 'draft']` (see `getDefaults()`), so unpublished posts
+     * are included. Pass `'post_status' => 'publish'` (or filter `thefrosty/wp_utilities/wp_query_defaults`) when the
+     * results are shown publicly.
      * @param string $post_type The post type to query.
      * @param array $args Additional WP_Query parameters
      * @return WP_Query
@@ -143,7 +146,8 @@ trait WpQueryTrait
     }
 
     /**
-     * Get the default WP_Query arguments and allow them to be filtered
+     * Get the default WP_Query arguments and allow them to be filtered (`thefrosty/wp_utilities/wp_query_defaults`).
+     * The default `post_status` includes `future` and `draft` posts: override it for public output.
      * @param string|null $post_type The post_type
      * @return array
      */

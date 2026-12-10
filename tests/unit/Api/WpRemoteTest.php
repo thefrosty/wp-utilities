@@ -208,6 +208,72 @@ class WpRemoteTest extends TestCase
         $this->assertFalse($this->remote->retrieveRandomPost(self::COLLECTION));
     }
 
+    public function testFalsyRequestArgsAreKept(): void
+    {
+        $sent = $this->captureRequestArgs();
+
+        $this->remote->wpRemoteGet('https://example.com/get', [
+            'blocking' => false,
+            'redirection' => 0,
+            'sslverify' => false,
+            'body' => '',
+        ]);
+
+        $this->assertFalse($sent['args']['blocking']);
+        $this->assertSame(0, $sent['args']['redirection']);
+        $this->assertFalse($sent['args']['sslverify']);
+        $this->assertSame('', $sent['args']['body']);
+        $this->assertSame(2, $sent['args']['timeout']);
+    }
+
+    public function testTimeoutFilter(): void
+    {
+        $sent = $this->captureRequestArgs();
+
+        add_filter(WpRemoteTestDouble::FILTER_TIMEOUT, static fn(): int => 7);
+        $this->remote->wpRemoteGet('https://example.com/get');
+        remove_all_filters(WpRemoteTestDouble::FILTER_TIMEOUT);
+        $this->assertSame(7, $sent['args']['timeout']);
+        $this->assertSame('thefrosty/wp_utilities/wp_remote_timeout', WpRemoteTestDouble::FILTER_TIMEOUT);
+    }
+
+    public function testRetrieveBodyCachedExpiresAfterADayByDefault(): void
+    {
+        $url = 'https://example.com/default-expiration-' . wp_generate_password(6, false);
+        $this->fakeHttp('{"ok":true}');
+
+        $before = time();
+        $this->remote->retrieveBodyCached($url);
+        $timeout = $this->remote->getTransientTimeout($this->remote->getTransientKey($url));
+
+        $this->assertNotNull($timeout, 'The cached body expires (it used to be stored with no expiration).');
+        $this->assertGreaterThanOrEqual($before + DAY_IN_SECONDS, $timeout);
+        $this->assertLessThanOrEqual(time() + DAY_IN_SECONDS, $timeout);
+    }
+
+    /**
+     * Capture the args of the last HTTP request (and answer it with an empty 200).
+     * @return \ArrayObject<string, array> `['args' => …]`
+     */
+    private function captureRequestArgs(): \ArrayObject
+    {
+        $sent = new \ArrayObject();
+        remove_all_filters('pre_http_request');
+        add_filter('pre_http_request', static function ($pre, array $args) use ($sent): array {
+            $sent['args'] = $args;
+
+            return [
+                'headers' => [],
+                'body' => '',
+                'response' => ['code' => WP_Http::OK, 'message' => ''],
+                'cookies' => [],
+                'filename' => null,
+            ];
+        }, 10, 2);
+
+        return $sent;
+    }
+
     /**
      * Answer HTTP requests with `$responder($method, $url)`, which returns `[code, headers, body]`.
      * @return \ArrayObject<int, string> The requests made, as "METHOD url".
