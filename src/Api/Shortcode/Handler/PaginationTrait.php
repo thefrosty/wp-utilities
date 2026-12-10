@@ -43,7 +43,7 @@ trait PaginationTrait
         ]);
 
         ob_start();
-        include 'templates/pagination.php';
+        include __DIR__ . '/templates/pagination.php';
         return ob_get_clean();
     }
 }
