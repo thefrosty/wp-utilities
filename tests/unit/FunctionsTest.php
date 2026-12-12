@@ -12,6 +12,7 @@ use Symfony\Component\HttpFoundation\Request;
 use TheFrosty\WpUtilities\Exceptions\TerminationException;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use TheFrosty\WpUtilities\Utils\Cloudflare;
+use TheFrosty\WpUtilities\Utils\TrustedProxies;
 use function TheFrosty\WpUtilities\exitOrThrow;
 use function TheFrosty\WpUtilities\getIpAddress;
 use function TheFrosty\WpUtilities\getRequest;
@@ -20,6 +21,7 @@ use function TheFrosty\WpUtilities\wpEnqueueScript;
 use function TheFrosty\WpUtilities\wpRegisterScript;
 use function var_dump;
 use function wp_script_is;
+use function wp_scripts;
 
 /**
  * Functions Test
@@ -32,6 +34,7 @@ use function wp_script_is;
 #[CoversFunction('TheFrosty\WpUtilities\wpEnqueueScript')]
 #[CoversFunction('TheFrosty\WpUtilities\wpRegisterScript')]
 #[UsesClass(Cloudflare::class)]
+#[UsesClass(TrustedProxies::class)]
 #[Group('functions')]
 class FunctionsTest extends TestCase
 {
@@ -40,6 +43,20 @@ class FunctionsTest extends TestCase
     {
         $this->expectException(TerminationException::class);
         exitOrThrow();
+    }
+
+    public function testExitOrThrowWithACallableAndNoArgs(): void
+    {
+        // `$args` defaults to null, which used to be unpacked: "Only arrays and Traversables can be unpacked".
+        $this->expectException(TerminationException::class);
+        $this->expectExceptionMessage('stop');
+        exitOrThrow(static fn(): bool => true, 'stop');
+    }
+
+    public function testExitOrThrowPassesArgsToTheCallable(): void
+    {
+        $this->expectException(TerminationException::class);
+        exitOrThrow(static fn(string $value): string => $value, args: ['yes']);
     }
 
     public function testGetIpAddressSame(): void
@@ -156,6 +173,36 @@ class FunctionsTest extends TestCase
         $this->assertSame('10.0.0.2', getIpAddress($request, ['10.0.0.0/8']));
     }
 
+    public function testGetIpAddressIgnoresInvalidTrustedProxies(): void
+    {
+        $request = Request::create('/', server: [
+            TrustedProxies::SERVER_REMOTE_ADDR => '10.0.0.2',
+            TrustedProxies::SERVER_FORWARDED_FOR => '198.51.100.7',
+        ]);
+
+        // Non-string entries used to reach IpUtils::checkIp() and throw a TypeError.
+        $this->assertSame('198.51.100.7', getIpAddress($request, ['10.0.0.0/8', 42, null, '']));
+
+        add_filter(TrustedProxies::FILTER_PROXIES, static fn(): array => [false, '10.0.0.0/8']);
+        $ip = getIpAddress($request);
+        remove_all_filters(TrustedProxies::FILTER_PROXIES);
+        $this->assertSame('198.51.100.7', $ip);
+    }
+
+    public function testGetIpAddressReadsTheFilteredHeader(): void
+    {
+        $request = Request::create('/', server: [
+            TrustedProxies::SERVER_REMOTE_ADDR => '10.0.0.2',
+            TrustedProxies::SERVER_FORWARDED_FOR => '6.6.6.6',
+            'HTTP_X_REAL_IP' => '198.51.100.8',
+        ]);
+
+        add_filter(TrustedProxies::FILTER_HEADER, static fn(): string => 'HTTP_X_REAL_IP');
+        $ip = getIpAddress($request, ['10.0.0.0/8']);
+        remove_all_filters(TrustedProxies::FILTER_HEADER);
+        $this->assertSame('198.51.100.8', $ip);
+    }
+
     public function testGetRequest(): void
     {
         $request = Request::createFromGlobals();
@@ -166,6 +213,24 @@ class FunctionsTest extends TestCase
     {
         $request = Request::createFromGlobals();
         $this->assertTrue(isPhpunit($request));
+        $this->assertTrue(isPhpunit(), 'PHPUnit\'s constants are defined.');
+    }
+
+    public function testIsPhpunitReadsArgV(): void
+    {
+        foreach (
+            [
+                [['/usr/bin/phpunit'], true],
+                [['vendor/bin/phpunit', '--filter', 'x'], true],
+                [['vendor/bin/paratest'], false],
+                [[], false],
+                [[42], false],
+                ['phpunit', false],
+            ] as [$argv, $expected]
+        ) {
+            $request = Request::create('/', server: ['argv' => $argv]);
+            $this->assertSame($expected, isPhpunit($request), (string)json_encode($argv));
+        }
     }
 
     public function testIsPhpunitFakeArgV(): void
@@ -176,37 +241,45 @@ class FunctionsTest extends TestCase
         });
     }
 
-    public function testWpRegisterScript(): void
+    public function testWpRegisterScriptIsDeprecated(): void
     {
-        $this->assertIsBool(wpRegisterScript('script.js', 'script.js'));
-        $this->assertIsBool(wpRegisterScript('script.js', 'script.js', args: false));
+        $deprecated = $this->captureDeprecatedFunctions(function (): void {
+            $this->assertTrue(wpRegisterScript('wp-utilities-test-a', 'a.js', args: true));
+            $this->assertTrue(wpRegisterScript('wp-utilities-test-b', 'b.js', args: ['strategy' => 'defer']));
+        });
+
+        $this->assertSame(['TheFrosty\WpUtilities\wpRegisterScript'], array_unique($deprecated));
+        // The bool and array forms reach wp_register_script() as-is.
+        $this->assertSame(1, wp_scripts()->get_data('wp-utilities-test-a', 'group'));
+        $this->assertSame('defer', wp_scripts()->get_data('wp-utilities-test-b', 'strategy'));
     }
 
-    public function testWpRegisterScriptPre63(): void
+    public function testWpEnqueueScriptIsDeprecated(): void
     {
-        global $wp_version;
-        $temp = $wp_version;
-        $wp_version = '6.2';
-        $this->assertIsBool(wpRegisterScript('script.js', 'script.js', args: false));
-        $wp_version = $temp;
+        $deprecated = $this->captureDeprecatedFunctions(function (): void {
+            wpEnqueueScript('wp-utilities-test-c', 'c.js', args: false);
+        });
+
+        $this->assertSame(['TheFrosty\WpUtilities\wpEnqueueScript'], $deprecated);
+        $this->assertTrue(wp_script_is('wp-utilities-test-c'));
     }
 
-    public function testWpEnqueueScript(): void
+    /**
+     * Run `$closure` and return the deprecated functions it called (without triggering the notices).
+     * @return string[]
+     */
+    private function captureDeprecatedFunctions(Closure $closure): array
     {
-        wpEnqueueScript('script.js', 'script.js');
-        $this->assertIsBool(wp_script_is('script.js'));
-        wpEnqueueScript('script2.js', 'script2.js', args: false);
-        $this->assertIsBool(wp_script_is('script.js'));
-    }
+        $deprecated = [];
+        add_filter('deprecated_function_trigger_error', '__return_false');
+        add_action('deprecated_function_run', static function (string $function) use (&$deprecated): void {
+            $deprecated[] = $function;
+        });
+        $closure();
+        remove_all_filters('deprecated_function_trigger_error');
+        remove_all_actions('deprecated_function_run');
 
-    public function testWpEnqueueScriptPre63(): void
-    {
-        global $wp_version;
-        $temp = $wp_version;
-        $wp_version = '6.2';
-        wpEnqueueScript('script2.js', 'script2.js', args: false);
-        $this->assertIsBool(wp_script_is('script.js'));
-        $wp_version = $temp;
+        return $deprecated;
     }
 
     private function disableArgV(Request $request, Closure $closure): void

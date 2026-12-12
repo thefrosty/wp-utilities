@@ -8,23 +8,22 @@ use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
 use TheFrosty\WpUtilities\Exceptions\TerminationException;
 use TheFrosty\WpUtilities\Utils\Cloudflare;
-use function apply_filters;
+use TheFrosty\WpUtilities\Utils\TrustedProxies;
+use function _deprecated_function;
 use function array_filter;
 use function array_map;
 use function array_merge;
 use function array_reverse;
+use function defined;
 use function explode;
 use function filter_var;
-use function get_bloginfo;
 use function is_array;
 use function is_callable;
 use function is_string;
-use function sanitize_text_field;
-use function version_compare;
+use function str_contains;
+use function trim;
 use function wp_enqueue_script;
 use function wp_register_script;
-use const FILTER_FLAG_IPV4;
-use const FILTER_FLAG_IPV6;
 use const FILTER_VALIDATE_BOOLEAN;
 use const FILTER_VALIDATE_IP;
 use const PHP_SAPI;
@@ -34,10 +33,11 @@ const ENCRYPTION_KEY_OPTION = '_wp_utilities_encryption_key';
 
 /**
  * Exit or throw an exception.
- * @param bool|callable|null $throw Should an exception be thrown?
+ * @param bool|callable|null $throw Should an exception be thrown? A callable decides (its return value is read as a
+ *  boolean); null throws only under PHPUnit.
  * @param string $message The Throwable message.
  * @param string|int $status The exit status.
- * @param array|null $args callable args
+ * @param array|null $args Arguments for the `$throw` callable (null for none).
  * @return never
  * @throws TerminationException
  */
@@ -48,7 +48,7 @@ function exitOrThrow(
     ?array $args = null
 ): never {
     $throw ??= isPhpunit();
-    if ($throw === true || (is_callable($throw) && filter_var($throw(...$args), FILTER_VALIDATE_BOOLEAN))) {
+    if ($throw === true || (is_callable($throw) && filter_var($throw(...($args ?? [])), FILTER_VALIDATE_BOOLEAN))) {
         throw new TerminationException($message);
     }
 
@@ -63,7 +63,8 @@ function exitOrThrow(
  *   changed with `thefrosty/wp_utilities/cloudflare_ip_ranges`. See `Utils\Cloudflare`.
  * - Trusted proxies: proxy headers (`X-Forwarded-For` by default) are read when `REMOTE_ADDR` is a trusted proxy,
  *   configured via the `thefrosty/wp_utilities/trusted_proxies` filter (IPs or CIDR ranges, e.g. your load
- *   balancer). The header can be changed with the `thefrosty/wp_utilities/trusted_proxy_header` filter. When
+ *   balancer). The header can be changed with the `thefrosty/wp_utilities/trusted_proxy_header` filter (see
+ *   `Utils\TrustedProxies`). When
  *   Cloudflare is trusted, its ranges are skipped as proxy hops too (Cloudflare in front of a load balancer).
  * @param Request|null $request
  * @param string[]|null $trusted_proxies Optional trusted proxies, overrides the filter.
@@ -71,10 +72,12 @@ function exitOrThrow(
  */
 function getIpAddress(?Request $request = null, ?array $trusted_proxies = null): ?string
 {
-    $request ??= Request::createFromGlobals();
+    $request = getRequest($request);
 
-    $ip = $request->server->get('REMOTE_ADDR');
-    $trusted_proxies ??= (array)apply_filters('thefrosty/wp_utilities/trusted_proxies', []);
+    $ip = $request->server->get(TrustedProxies::SERVER_REMOTE_ADDR);
+    $trusted_proxies = $trusted_proxies === null ?
+        TrustedProxies::getProxies() :
+        TrustedProxies::sanitize($trusted_proxies);
     $trust_cloudflare = Cloudflare::isTrusted();
     if ($trust_cloudflare && is_string($ip) && Cloudflare::isCloudflareIp($ip)) {
         // Cloudflare connected directly: it sets (and overwrites any client value of) `CF-Connecting-IP`.
@@ -86,9 +89,8 @@ function getIpAddress(?Request $request = null, ?array $trusted_proxies = null):
         if ($trust_cloudflare) {
             $trusted_proxies = array_merge($trusted_proxies, Cloudflare::getIpRanges());
         }
-        $header = apply_filters('thefrosty/wp_utilities/trusted_proxy_header', 'HTTP_X_FORWARDED_FOR');
-        $forwarded = $request->server->get(is_string($header) ? $header : 'HTTP_X_FORWARDED_FOR', '');
-        $hops = array_reverse(array_filter(array_map('trim', explode(',', (string)$forwarded))));
+        $forwarded = (string)$request->server->get(TrustedProxies::getHeader(), '');
+        $hops = array_reverse(array_filter(array_map(trim(...), explode(',', $forwarded))));
         // Walk from the closest hop: the client is the first address that isn't one of our proxies.
         foreach ($hops as $hop) {
             if (!filter_var($hop, FILTER_VALIDATE_IP)) {
@@ -102,11 +104,7 @@ function getIpAddress(?Request $request = null, ?array $trusted_proxies = null):
         }
     }
 
-    if (!is_string($ip) || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_IPV6)) {
-        return null;
-    }
-
-    return sanitize_text_field($ip);
+    return is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null;
 }
 
 /**
@@ -120,46 +118,36 @@ function getRequest(?Request $request = null): Request
 }
 
 /**
- * Is the current request CLI and PHPunit?
+ * Is the current request PHPUnit (in the CLI)?
+ * Without a `$request`, PHPUnit's own constants (`PHPUNIT_COMPOSER_INSTALL`, or `__PHPUNIT_PHAR__` for the PHAR)
+ * answer first, which also covers runners that don't name the process "phpunit" (e.g. ParaTest). Otherwise, the
+ * request's `argv[0]` must contain "phpunit".
  * @param Request|null $request
  * @return bool
  * @access private
  */
 function isPhpunit(?Request $request = null): bool
 {
-    $request ??= Request::createFromGlobals();
-    if (PHP_SAPI !== 'cli' || !$request->server->has('argv')) {
-        return false;
+    $cli = PHP_SAPI === 'cli';
+    if ($cli && $request === null && (defined('PHPUNIT_COMPOSER_INSTALL') || defined('__PHPUNIT_PHAR__'))) {
+        return true;
     }
 
-    $argv = $request->server->get('argv');
-    return isset($argv[0]) && (str_contains($argv[0], 'phpunit') || $argv[0] === '/usr/bin/phpunit');
+    $argv = getRequest($request)->server->get('argv');
+
+    return $cli && is_array($argv) && is_string($argv[0] ?? null) && str_contains($argv[0], 'phpunit');
 }
 
 /**
- * 6.3.0 Stub for PHP 8.0+.
- * Registers a new script.
- * Registers a script to be enqueued later using the wp_enqueue_script() function.
+ * Registers a script.
+ * @deprecated 4.6.0 Use wp_register_script(): since WordPress 6.3 it accepts `$args` as an array or a bool
+ *  (in footer) itself, and wp-utilities requires WordPress 6.9+.
  * @param string $handle Name of the script. Should be unique.
  * @param string|false $src Full URL of the script, or path of the script relative to the WordPress root directory.
- *                                    If source is set to false, script is an alias of other scripts it depends on.
- * @param string[] $deps Optional. An array of registered script handles this script depends on. Default empty array.
- * @param string|bool|int|null $ver Optional. String specifying script version number, if it has one, which is added to
- *     the URL as a query string for cache busting purposes. If version is set to false, a version number is
- *     automatically added equal to current installed WordPress version. If set to null, no version is added.
- * @param array|bool $args {
- *      Optional. An array of additional script loading strategies. Default empty array.
- *      Otherwise, it may be a boolean in which case it determines whether the script is printed in the footer. Default
- *     false.
- * @type string $strategy Optional. If provided, may be either 'defer' or 'async'.
- * @type bool $in_footer Optional. Whether to print the script in the footer. Default 'false'.
- * }
- * @return bool Whether the script has been registered. True on success, false on failure.
- * @see WP_Dependencies::add()
- * @see WP_Dependencies::add_data()
- * @since 2.1.0
- * @since 4.3.0 A return value was added.
- * @since 6.3.0 The $in_footer parameter of type boolean was overloaded to be an $args parameter of type array.
+ * @param string[] $deps Registered script handles this script depends on.
+ * @param string|bool|int|null $ver Script version, see wp_register_script().
+ * @param array|bool $args Loading strategy args, or whether to print the script in the footer.
+ * @return bool Whether the script has been registered.
  */
 function wpRegisterScript(
     string $handle,
@@ -168,39 +156,20 @@ function wpRegisterScript(
     mixed $ver = false,
     bool|array $args = []
 ): bool {
-    if (!is_array($args)) {
-        $args = [
-            'in_footer' => $args,
-        ];
-    }
+    _deprecated_function(__FUNCTION__, '4.6.0', 'wp_register_script()');
 
-    if (version_compare(get_bloginfo('version'), '6.3') >= 0) {
-        return wp_register_script($handle, $src, $deps, $ver, $args);
-    }
-
-    return wp_register_script($handle, $src, $deps, $ver, $args['in_footer']);
+    return wp_register_script($handle, $src, $deps, $ver, $args);
 }
 
 /**
- * 6.3.0 Stub for PHP 8.0+.
  * Enqueues a script.
- * Registers the script if $src provided (does NOT overwrite), and enqueues it.
+ * @deprecated 4.6.0 Use wp_enqueue_script(): since WordPress 6.3 it accepts `$args` as an array or a bool
+ *  (in footer) itself, and wp-utilities requires WordPress 6.9+.
  * @param string $handle Name of the script. Should be unique.
  * @param string|false $src Full URL of the script, or path of the script relative to the WordPress root directory.
- *                                    Default empty.
- * @param string[] $deps Optional. An array of registered script handles this script depends on. Default empty array.
- * @param string|bool|int|null $ver Optional. String specifying script version number, if it has one, which is added to
- *     the URL as a query string for cache busting purposes. If version is set to false, a version number is
- *     automatically added equal to current installed WordPress version. If set to null, no version is added.
- * @param array|bool $args {
- *      Optional. An array of additional script loading strategies. Default empty array.
- *      Otherwise, it may be a boolean in which case it determines whether the script is printed in the footer. Default
- *     false.
- * @see WP_Dependencies::add()
- * @see WP_Dependencies::add_data()
- * @see WP_Dependencies::enqueue()
- * @since 2.1.0
- * @since 6.3.0 The $in_footer parameter of type boolean was overloaded to be an $args parameter of type array.
+ * @param string[] $deps Registered script handles this script depends on.
+ * @param string|bool|int|null $ver Script version, see wp_enqueue_script().
+ * @param array|bool $args Loading strategy args, or whether to print the script in the footer.
  */
 function wpEnqueueScript(
     string $handle,
@@ -209,17 +178,7 @@ function wpEnqueueScript(
     mixed $ver = false,
     bool|array $args = []
 ): void {
-    if (!is_array($args)) {
-        $args = [
-            'in_footer' => $args,
-        ];
-    }
+    _deprecated_function(__FUNCTION__, '4.6.0', 'wp_enqueue_script()');
 
-    if (version_compare(get_bloginfo('version'), '6.3') >= 0) {
-        wp_enqueue_script($handle, $src, $deps, $ver, $args);
-
-        return;
-    }
-
-    wp_enqueue_script($handle, $src, $deps, $ver, $args['in_footer']);
+    wp_enqueue_script($handle, $src, $deps, $ver, $args);
 }
