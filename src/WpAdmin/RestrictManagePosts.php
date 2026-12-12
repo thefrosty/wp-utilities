@@ -25,9 +25,9 @@ use function preg_match;
 use function sanitize_text_field;
 use function sprintf;
 use function strcasecmp;
-use function TheFrosty\WpUtilities\wpRegisterScript;
 use function wp_enqueue_script;
 use function wp_enqueue_style;
+use function wp_register_script;
 use function wp_register_style;
 use const SCRIPT_DEBUG;
 
@@ -117,7 +117,7 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
         }
 
         if (!wp_script_is('select2', 'registered')) {
-            wpRegisterScript(
+            wp_register_script(
                 'select2',
                 sprintf('https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2%s.js', $min),
                 ['jquery'],
@@ -126,12 +126,12 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
             );
         }
 
-        wpRegisterScript(
+        wp_register_script(
             self::HANDLE_UTILITY_FUNCTIONS,
             sprintf('https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@3/assets/js/utilities/functions%s.js', $min),
             args: ['in_footer' => true]
         );
-        wpRegisterScript(
+        wp_register_script(
             self::HANDLE,
             sprintf('https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@3/assets/js/%s%s.js', self::HANDLE, $min),
             (array)apply_filters(self::TAG_FILTER_SCRIPT_DEPENDENCIES, ['select2', self::HANDLE_UTILITY_FUNCTIONS]),
