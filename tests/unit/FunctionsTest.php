@@ -12,6 +12,7 @@ use Symfony\Component\HttpFoundation\Request;
 use TheFrosty\WpUtilities\Exceptions\TerminationException;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use TheFrosty\WpUtilities\Utils\Cloudflare;
+use TheFrosty\WpUtilities\Utils\TrustedProxies;
 use function TheFrosty\WpUtilities\exitOrThrow;
 use function TheFrosty\WpUtilities\getIpAddress;
 use function TheFrosty\WpUtilities\getRequest;
@@ -33,6 +34,7 @@ use function wp_scripts;
 #[CoversFunction('TheFrosty\WpUtilities\wpEnqueueScript')]
 #[CoversFunction('TheFrosty\WpUtilities\wpRegisterScript')]
 #[UsesClass(Cloudflare::class)]
+#[UsesClass(TrustedProxies::class)]
 #[Group('functions')]
 class FunctionsTest extends TestCase
 {
@@ -169,6 +171,36 @@ class FunctionsTest extends TestCase
         ]);
 
         $this->assertSame('10.0.0.2', getIpAddress($request, ['10.0.0.0/8']));
+    }
+
+    public function testGetIpAddressIgnoresInvalidTrustedProxies(): void
+    {
+        $request = Request::create('/', server: [
+            TrustedProxies::SERVER_REMOTE_ADDR => '10.0.0.2',
+            TrustedProxies::SERVER_FORWARDED_FOR => '198.51.100.7',
+        ]);
+
+        // Non-string entries used to reach IpUtils::checkIp() and throw a TypeError.
+        $this->assertSame('198.51.100.7', getIpAddress($request, ['10.0.0.0/8', 42, null, '']));
+
+        add_filter(TrustedProxies::FILTER_PROXIES, static fn(): array => [false, '10.0.0.0/8']);
+        $ip = getIpAddress($request);
+        remove_all_filters(TrustedProxies::FILTER_PROXIES);
+        $this->assertSame('198.51.100.7', $ip);
+    }
+
+    public function testGetIpAddressReadsTheFilteredHeader(): void
+    {
+        $request = Request::create('/', server: [
+            TrustedProxies::SERVER_REMOTE_ADDR => '10.0.0.2',
+            TrustedProxies::SERVER_FORWARDED_FOR => '6.6.6.6',
+            'HTTP_X_REAL_IP' => '198.51.100.8',
+        ]);
+
+        add_filter(TrustedProxies::FILTER_HEADER, static fn(): string => 'HTTP_X_REAL_IP');
+        $ip = getIpAddress($request, ['10.0.0.0/8']);
+        remove_all_filters(TrustedProxies::FILTER_HEADER);
+        $this->assertSame('198.51.100.8', $ip);
     }
 
     public function testGetRequest(): void

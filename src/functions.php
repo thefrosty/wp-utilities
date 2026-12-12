@@ -8,8 +8,8 @@ use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
 use TheFrosty\WpUtilities\Exceptions\TerminationException;
 use TheFrosty\WpUtilities\Utils\Cloudflare;
+use TheFrosty\WpUtilities\Utils\TrustedProxies;
 use function _deprecated_function;
-use function apply_filters;
 use function array_filter;
 use function array_map;
 use function array_merge;
@@ -18,11 +18,9 @@ use function explode;
 use function filter_var;
 use function is_callable;
 use function is_string;
-use function sanitize_text_field;
+use function trim;
 use function wp_enqueue_script;
 use function wp_register_script;
-use const FILTER_FLAG_IPV4;
-use const FILTER_FLAG_IPV6;
 use const FILTER_VALIDATE_BOOLEAN;
 use const FILTER_VALIDATE_IP;
 use const PHP_SAPI;
@@ -62,7 +60,8 @@ function exitOrThrow(
  *   changed with `thefrosty/wp_utilities/cloudflare_ip_ranges`. See `Utils\Cloudflare`.
  * - Trusted proxies: proxy headers (`X-Forwarded-For` by default) are read when `REMOTE_ADDR` is a trusted proxy,
  *   configured via the `thefrosty/wp_utilities/trusted_proxies` filter (IPs or CIDR ranges, e.g. your load
- *   balancer). The header can be changed with the `thefrosty/wp_utilities/trusted_proxy_header` filter. When
+ *   balancer). The header can be changed with the `thefrosty/wp_utilities/trusted_proxy_header` filter (see
+ *   `Utils\TrustedProxies`). When
  *   Cloudflare is trusted, its ranges are skipped as proxy hops too (Cloudflare in front of a load balancer).
  * @param Request|null $request
  * @param string[]|null $trusted_proxies Optional trusted proxies, overrides the filter.
@@ -70,10 +69,12 @@ function exitOrThrow(
  */
 function getIpAddress(?Request $request = null, ?array $trusted_proxies = null): ?string
 {
-    $request ??= Request::createFromGlobals();
+    $request = getRequest($request);
 
-    $ip = $request->server->get('REMOTE_ADDR');
-    $trusted_proxies ??= (array)apply_filters('thefrosty/wp_utilities/trusted_proxies', []);
+    $ip = $request->server->get(TrustedProxies::SERVER_REMOTE_ADDR);
+    $trusted_proxies = $trusted_proxies === null ?
+        TrustedProxies::getProxies() :
+        TrustedProxies::sanitize($trusted_proxies);
     $trust_cloudflare = Cloudflare::isTrusted();
     if ($trust_cloudflare && is_string($ip) && Cloudflare::isCloudflareIp($ip)) {
         // Cloudflare connected directly: it sets (and overwrites any client value of) `CF-Connecting-IP`.
@@ -85,9 +86,8 @@ function getIpAddress(?Request $request = null, ?array $trusted_proxies = null):
         if ($trust_cloudflare) {
             $trusted_proxies = array_merge($trusted_proxies, Cloudflare::getIpRanges());
         }
-        $header = apply_filters('thefrosty/wp_utilities/trusted_proxy_header', 'HTTP_X_FORWARDED_FOR');
-        $forwarded = $request->server->get(is_string($header) ? $header : 'HTTP_X_FORWARDED_FOR', '');
-        $hops = array_reverse(array_filter(array_map('trim', explode(',', (string)$forwarded))));
+        $forwarded = (string)$request->server->get(TrustedProxies::getHeader(), '');
+        $hops = array_reverse(array_filter(array_map(trim(...), explode(',', $forwarded))));
         // Walk from the closest hop: the client is the first address that isn't one of our proxies.
         foreach ($hops as $hop) {
             if (!filter_var($hop, FILTER_VALIDATE_IP)) {
@@ -101,11 +101,7 @@ function getIpAddress(?Request $request = null, ?array $trusted_proxies = null):
         }
     }
 
-    if (!is_string($ip) || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_IPV6)) {
-        return null;
-    }
-
-    return sanitize_text_field($ip);
+    return is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null;
 }
 
 /**
