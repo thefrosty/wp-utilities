@@ -213,6 +213,24 @@ class FunctionsTest extends TestCase
     {
         $request = Request::createFromGlobals();
         $this->assertTrue(isPhpunit($request));
+        $this->assertTrue(isPhpunit(), 'PHPUnit\'s constants are defined.');
+    }
+
+    public function testIsPhpunitReadsArgV(): void
+    {
+        foreach (
+            [
+                [['/usr/bin/phpunit'], true],
+                [['vendor/bin/phpunit', '--filter', 'x'], true],
+                [['vendor/bin/paratest'], false],
+                [[], false],
+                [[42], false],
+                ['phpunit', false],
+            ] as [$argv, $expected]
+        ) {
+            $request = Request::create('/', server: ['argv' => $argv]);
+            $this->assertSame($expected, isPhpunit($request), (string)json_encode($argv));
+        }
     }
 
     public function testIsPhpunitFakeArgV(): void

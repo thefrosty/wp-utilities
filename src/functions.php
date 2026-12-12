@@ -14,10 +14,13 @@ use function array_filter;
 use function array_map;
 use function array_merge;
 use function array_reverse;
+use function defined;
 use function explode;
 use function filter_var;
+use function is_array;
 use function is_callable;
 use function is_string;
+use function str_contains;
 use function trim;
 use function wp_enqueue_script;
 use function wp_register_script;
@@ -115,20 +118,27 @@ function getRequest(?Request $request = null): Request
 }
 
 /**
- * Is the current request CLI and PHPunit?
+ * Is the current request PHPUnit (in the CLI)?
+ * Without a `$request`, PHPUnit's own constants (`PHPUNIT_COMPOSER_INSTALL`, or `__PHPUNIT_PHAR__` for the PHAR)
+ * answer first, which also covers runners that don't name the process "phpunit" (e.g. ParaTest). Otherwise, the
+ * request's `argv[0]` must contain "phpunit".
  * @param Request|null $request
  * @return bool
  * @access private
  */
 function isPhpunit(?Request $request = null): bool
 {
-    $request ??= Request::createFromGlobals();
-    if (PHP_SAPI !== 'cli' || !$request->server->has('argv')) {
+    if (PHP_SAPI !== 'cli') {
         return false;
     }
 
-    $argv = $request->server->get('argv');
-    return isset($argv[0]) && (str_contains($argv[0], 'phpunit') || $argv[0] === '/usr/bin/phpunit');
+    if ($request === null && (defined('PHPUNIT_COMPOSER_INSTALL') || defined('__PHPUNIT_PHAR__'))) {
+        return true;
+    }
+
+    $argv = getRequest($request)->server->get('argv');
+
+    return is_array($argv) && is_string($argv[0] ?? null) && str_contains($argv[0], 'phpunit');
 }
 
 /**
