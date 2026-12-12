@@ -42,6 +42,20 @@ class FunctionsTest extends TestCase
         exitOrThrow();
     }
 
+    public function testExitOrThrowWithACallableAndNoArgs(): void
+    {
+        // `$args` defaults to null, which used to be unpacked: "Only arrays and Traversables can be unpacked".
+        $this->expectException(TerminationException::class);
+        $this->expectExceptionMessage('stop');
+        exitOrThrow(static fn(): bool => true, 'stop');
+    }
+
+    public function testExitOrThrowPassesArgsToTheCallable(): void
+    {
+        $this->expectException(TerminationException::class);
+        exitOrThrow(static fn(string $value): string => $value, args: ['yes']);
+    }
+
     public function testGetIpAddressSame(): void
     {
         $this->assertSame('127.0.0.1', getIpAddress());

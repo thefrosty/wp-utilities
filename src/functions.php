@@ -34,10 +34,11 @@ const ENCRYPTION_KEY_OPTION = '_wp_utilities_encryption_key';
 
 /**
  * Exit or throw an exception.
- * @param bool|callable|null $throw Should an exception be thrown?
+ * @param bool|callable|null $throw Should an exception be thrown? A callable decides (its return value is read as a
+ *  boolean); null throws only under PHPUnit.
  * @param string $message The Throwable message.
  * @param string|int $status The exit status.
- * @param array|null $args callable args
+ * @param array|null $args Arguments for the `$throw` callable (null for none).
  * @return never
  * @throws TerminationException
  */
@@ -48,7 +49,7 @@ function exitOrThrow(
     ?array $args = null
 ): never {
     $throw ??= isPhpunit();
-    if ($throw === true || (is_callable($throw) && filter_var($throw(...$args), FILTER_VALIDATE_BOOLEAN))) {
+    if ($throw === true || (is_callable($throw) && filter_var($throw(...($args ?? [])), FILTER_VALIDATE_BOOLEAN))) {
         throw new TerminationException($message);
     }
 
