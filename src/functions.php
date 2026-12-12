@@ -128,17 +128,14 @@ function getRequest(?Request $request = null): Request
  */
 function isPhpunit(?Request $request = null): bool
 {
-    if (PHP_SAPI !== 'cli') {
-        return false;
-    }
-
-    if ($request === null && (defined('PHPUNIT_COMPOSER_INSTALL') || defined('__PHPUNIT_PHAR__'))) {
+    $cli = PHP_SAPI === 'cli';
+    if ($cli && $request === null && (defined('PHPUNIT_COMPOSER_INSTALL') || defined('__PHPUNIT_PHAR__'))) {
         return true;
     }
 
     $argv = getRequest($request)->server->get('argv');
 
-    return is_array($argv) && is_string($argv[0] ?? null) && str_contains($argv[0], 'phpunit');
+    return $cli && is_array($argv) && is_string($argv[0] ?? null) && str_contains($argv[0], 'phpunit');
 }
 
 /**
