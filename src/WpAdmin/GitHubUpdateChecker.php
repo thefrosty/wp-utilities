@@ -18,12 +18,15 @@ class GitHubUpdateChecker extends AbstractHookProvider
 
     /**
      * GitHubUpdateChecker constructor.
-     * @param string $repository
-     * @param string|null $token
+     * @param string $repository The GitHub repository, `owner/name`.
+     * @param string|null $token A GitHub token, for private repositories.
+     * @param string|null $releaseAssetPattern A regular expression matching the name of the release asset to install,
+     * for releases with more than one asset (e.g. `'/^my-plugin\.zip$/'`). Null accepts the first asset.
      */
     public function __construct(
         private readonly string $repository,
-        private readonly ?string $token = null
+        private readonly ?string $token = null,
+        private readonly ?string $releaseAssetPattern = null
     ) {
     }
 
@@ -44,7 +47,7 @@ class GitHubUpdateChecker extends AbstractHookProvider
 
         /** @var \YahnisElsts\PluginUpdateChecker\v6p0\Vcs\GitLabApi $api */
         $api = $updateChecker->getVcsApi();
-        $api->enableReleaseAssets();
+        $api->enableReleaseAssets($this->releaseAssetPattern);
     }
 
     protected function buildUrl(): string
