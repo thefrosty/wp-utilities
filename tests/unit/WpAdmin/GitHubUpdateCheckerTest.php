@@ -79,6 +79,26 @@ class GitHubUpdateCheckerTest extends TestCase
         $this->assertSame($token, new ReflectionProperty(GitHubApi::class, 'accessToken')->getValue($api));
     }
 
+    public function testAddHooksFiltersReleaseAssetsByPattern(): void
+    {
+        $pattern = '/^wp-utilities\.zip$/';
+        $updateChecker = $this->register(
+            new GitHubUpdateChecker('thefrosty/wp-utilities', null, $pattern),
+            'wp-utilities-asset-pattern'
+        );
+
+        $api = $this->assertGitHubApi($updateChecker, false);
+        $this->assertSame($pattern, new ReflectionProperty(GitHubApi::class, 'assetFilterRegex')->getValue($api));
+    }
+
+    public function testAddHooksAcceptsAnyReleaseAssetWithoutPattern(): void
+    {
+        $updateChecker = $this->register(new GitHubUpdateChecker('thefrosty/wp-utilities'), 'wp-utilities-any-asset');
+
+        $api = $this->assertGitHubApi($updateChecker, false);
+        $this->assertNull(new ReflectionProperty(GitHubApi::class, 'assetFilterRegex')->getValue($api));
+    }
+
     public function testBuildUrlStripsTrailingSlashes(): void
     {
         $checker = new GitHubUpdateChecker('thefrosty/wp-utilities///');
