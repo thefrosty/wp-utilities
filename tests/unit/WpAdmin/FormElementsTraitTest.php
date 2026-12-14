@@ -47,6 +47,21 @@ class FormElementsTraitTest extends TestCase
         $this->assertStringContainsString(' data-extra="1"', $select);
     }
 
+    /**
+     * InputBag::get() throws a BadRequestException for an array value (`?meta_key[]=x`).
+     */
+    public function testAnArrayQueryArgIsTreatedAsEmpty(): void
+    {
+        $form = $this->form(Request::create('/?meta_key[]=color&count=5'));
+
+        ob_start();
+        $form->input('meta_key', 'Search');
+        $form->select('meta_key', 'Choose', ['Colors' => [new OptionValueLabel('color', 'Color')]]);
+        $html = ob_get_clean();
+        $this->assertStringContainsString('value=""', $html);
+        $this->assertStringNotContainsString('selected', $html);
+    }
+
     public function testSelectHtmlOnlyAllowsEscapedDataAttributesFromTheLabel(): void
     {
         $form = $this->form(Request::create('/'));

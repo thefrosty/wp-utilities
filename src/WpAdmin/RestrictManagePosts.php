@@ -24,7 +24,10 @@ use function is_string;
 use function preg_match;
 use function sanitize_text_field;
 use function sprintf;
-use function strcasecmp;
+use function str_starts_with;
+use function strlen;
+use function strtoupper;
+use function substr;
 use function wp_enqueue_script;
 use function wp_enqueue_style;
 use function wp_register_script;
@@ -199,90 +202,79 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
     {
         global $pagenow;
 
-        if (
-            !is_admin() ||
-            ($pagenow !== 'edit.php') ||
-            !$query->is_main_query() ||
-            !$this->getRequest()->query->has(self::ADMIN_FILTER_FIELD_NAME) ||
-            !$this->getRequest()->query->has(self::ADMIN_FILTER_FIELD_VALUE)
-        ) {
+        if (!is_admin() || ($pagenow !== 'edit.php') || !$query->is_main_query()) {
+            return;
+        }
+
+        $meta_key = $this->getQueryArg(self::ADMIN_FILTER_FIELD_NAME);
+        $meta_value = $this->getQueryArg(self::ADMIN_FILTER_FIELD_VALUE);
+        if ($meta_key === null || $meta_value === null) {
             return;
         }
 
         // Only allow filtering by the meta keys registered for this post type (not arbitrary/private meta).
         $post_type = is_string($query->get('post_type')) && $query->get('post_type') !== '' ?
             $query->get('post_type') : 'post';
-        $meta_key = $this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME);
         $allowed_keys = self::getAllowedMetaKeys($post_type);
-        if (!empty($meta_key) && !in_array($meta_key, $allowed_keys, true)) {
+        if ($meta_key !== '' && !in_array($meta_key, $allowed_keys, true)) {
             return;
         }
 
-        if (
-            !empty($this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME)) &&
-            !empty($this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_VALUE))
-        ) {
-            $value = $this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_VALUE);
-            if (str_contains($value, 'COMPARE:')) {
-                [, $compare, $value] = array_pad(explode(':', $value), 3, '');
+        if ($meta_key !== '' && $meta_value !== '') {
+            $compare = '';
+            // `COMPARE:{operator}:{value}`; the value may contain colons.
+            if (str_starts_with($meta_value, self::COMPARE_PREFIX)) {
+                [$compare, $meta_value] = array_pad(
+                    explode(':', substr($meta_value, strlen(self::COMPARE_PREFIX)), 2),
+                    2,
+                    ''
+                );
             }
 
             $query->set('meta_query', [
                 [
-                    'key' => $this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME),
-                    'value' => sanitize_text_field($value),
-                    'compare' => $compare ?? '=', // Default to `=`.
+                    'key' => $meta_key,
+                    'value' => sanitize_text_field($meta_value),
+                    'compare' => $compare !== '' ? $compare : '=',
                 ],
             ]);
         }
 
         // Allow "advanced search" before custom search field value.
-        if (
-            $this->advancedSearch(
-                $this->getRequest()->query->get(self::ADMIN_SEARCH_FIELD_VALUE),
-                $query,
-                $allowed_keys
-            )
-        ) {
+        $search = $this->getQueryArg(self::ADMIN_SEARCH_FIELD_VALUE) ?? '';
+        if ($this->advancedSearch($search, $query, $allowed_keys) || $search === '' || $meta_key === '') {
             return;
         }
 
-        if (
-            $this->getRequest()->query->has(self::ADMIN_SEARCH_FIELD_VALUE) &&
-            !empty($this->getRequest()->query->get(self::ADMIN_SEARCH_FIELD_VALUE)) &&
-            !empty($this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME))
-        ) {
-            $value = $this->getRequest()->query->get(self::ADMIN_SEARCH_FIELD_VALUE);
-            if (strcasecmp($value, 'NULL') === 0 || strcasecmp($value, 'EMPTY') === 0) {
-                $query->set('meta_query', [
-                    [
-                        'key' => $this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME),
-                        'compare' => 'NOT EXISTS',
-                    ],
-                ]);
-
-                return;
-            }
-
+        if (in_array(strtoupper($search), self::SEARCH_MISSING_VALUES, true)) {
             $query->set('meta_query', [
                 [
-                    'key' => $this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME),
-                    'value' => sanitize_text_field($value),
+                    'key' => $meta_key,
+                    'compare' => 'NOT EXISTS',
                 ],
             ]);
+
+            return;
         }
+
+        $query->set('meta_query', [
+            [
+                'key' => $meta_key,
+                'value' => sanitize_text_field($search),
+            ],
+        ]);
     }
 
     /**
      * Maybe create a custom query for advanced searching based on passed key value.
-     * @param mixed $value
+     * @param string $value
      * @param WP_Query $query
      * @param string[] $allowed_keys Meta keys allowed for the post type.
      * @return bool|null
      */
-    private function advancedSearch(mixed $value, WP_Query $query, array $allowed_keys = []): ?bool
+    private function advancedSearch(string $value, WP_Query $query, array $allowed_keys = []): ?bool
     {
-        if (empty($value)) {
+        if ($value === '') {
             return null;
         }
 

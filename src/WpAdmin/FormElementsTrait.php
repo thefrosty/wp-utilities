@@ -8,12 +8,16 @@ use InvalidArgumentException;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestTrait;
 use TheFrosty\WpUtilities\WpAdmin\Models\OptionValueLabel;
 use function __;
+use function array_key_exists;
 use function array_walk;
 use function esc_attr;
 use function esc_html;
 use function html_entity_decode;
 use function implode;
 use function is_array;
+use function is_float;
+use function is_int;
+use function is_string;
 use function preg_match_all;
 use function printf;
 use function sanitize_key;
@@ -33,6 +37,23 @@ trait FormElementsTrait
     use HttpFoundationRequestTrait;
 
     /**
+     * Get a query string argument as a string.
+     * Symfony's `InputBag::get()` throws a `BadRequestException` for an array value (e.g. `?key[]=x`), so read the
+     * raw value and treat anything but a string (or number) as empty.
+     * @param string $key
+     * @return string|null Null when the argument isn't present.
+     */
+    protected function getQueryArg(string $key): ?string
+    {
+        $query = $this->getRequest()->query->all();
+        if (!array_key_exists($key, $query)) {
+            return null;
+        }
+
+        return is_string($query[$key]) || is_int($query[$key]) || is_float($query[$key]) ? (string)$query[$key] : '';
+    }
+
+    /**
      * Build a HTML input element.
      * @param string $name The ID & query parameter.
      * @param string|null $placeholder Input text placeholder.
@@ -44,7 +65,7 @@ trait FormElementsTrait
 placeholder="%3$s" title="%4$s"><datalist id="%1$s-list"><option value="%5$s">
 <option value="NULL"><option value="EMPTY"></datalist></span>',
             esc_attr(sanitize_key($name)),
-            esc_attr(wp_unslash($this->getRequest()->query->get($name))),
+            esc_attr(wp_unslash($this->getQueryArg($name) ?? '')),
             esc_html($placeholder ?? __('Search the value by Meta Key', 'wp-utilities')),
             esc_html(
                 __(
@@ -75,7 +96,7 @@ post title value (ID).',
 
         printf('<select name="%s">', esc_attr(sanitize_key($name)));
         printf('<option value="">%s</option>', esc_html($default_text));
-        $current = $this->getRequest()->query->get($name);
+        $current = $this->getQueryArg($name) ?? '';
         foreach ($options as $optgroup => $option) {
             if (
                 !is_array($option) ||

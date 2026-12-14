@@ -131,6 +131,73 @@ class RestrictManagePostsTest extends TestCase
         $this->assertSame('NOT EXISTS', $query->get('meta_query')[0]['compare']);
     }
 
+    /**
+     * Run the meta query filter for the given query args and return the meta query.
+     * @param array<string, mixed> $args
+     * @return mixed
+     */
+    private function metaQueryFor(array $args): mixed
+    {
+        $this->resetRequest();
+        $this->manager->setRequest(Request::create('/wp-admin/edit.php', 'GET', $args));
+        global $pagenow, $wp_the_query;
+        $pagenow = 'edit.php';
+        $query = new WP_Query();
+        $wp_the_query = $query;
+        (new ReflectionMethod(RestrictManagePosts::class, 'preGetPostsFilterMetaQuery'))->invoke($this->manager, $query);
+
+        return $query->get('meta_query');
+    }
+
+    public function testArrayQueryArgsDoNotThrow(): void
+    {
+        add_filter(RestrictManagePosts::TAG_FILTER_META_KEYS, static fn(): array => [
+            'Keys' => [new OptionValueLabel('color', 'Color')],
+        ]);
+
+        // InputBag::get() used to throw a BadRequestException for these.
+        $this->assertEmpty($this->metaQueryFor([
+            RestrictManagePosts::ADMIN_FILTER_FIELD_NAME => ['color'],
+            RestrictManagePosts::ADMIN_FILTER_FIELD_VALUE => ['red'],
+        ]));
+        $this->assertEmpty($this->metaQueryFor([
+            RestrictManagePosts::ADMIN_FILTER_FIELD_NAME => 'color',
+            RestrictManagePosts::ADMIN_FILTER_FIELD_VALUE => '',
+            RestrictManagePosts::ADMIN_SEARCH_FIELD_VALUE => ['x'],
+        ]));
+        remove_all_filters(RestrictManagePosts::TAG_FILTER_META_KEYS);
+    }
+
+    public function testCompareValues(): void
+    {
+        add_filter(RestrictManagePosts::TAG_FILTER_META_KEYS, static fn(): array => [
+            'Keys' => [new OptionValueLabel('time', 'Time')],
+        ]);
+        $meta = static fn(string $value): array => [
+            RestrictManagePosts::ADMIN_FILTER_FIELD_NAME => 'time',
+            RestrictManagePosts::ADMIN_FILTER_FIELD_VALUE => $value,
+        ];
+
+        // A value containing colons is kept whole (it used to be cut at the next colon).
+        $this->assertSame(
+            ['key' => 'time', 'value' => '10:30:00', 'compare' => '>='],
+            $this->metaQueryFor($meta('COMPARE:>=:10:30:00'))[0]
+        );
+        // The prefix only counts at the start of the value.
+        $this->assertSame('=', $this->metaQueryFor($meta('at COMPARE:LIKE:x'))[0]['compare']);
+        // An empty operator falls back to `=`.
+        $this->assertSame('=', $this->metaQueryFor($meta('COMPARE::10'))[0]['compare']);
+
+        // NULL / EMPTY are case-insensitive.
+        $search = $this->metaQueryFor([
+            RestrictManagePosts::ADMIN_FILTER_FIELD_NAME => 'time',
+            RestrictManagePosts::ADMIN_FILTER_FIELD_VALUE => '',
+            RestrictManagePosts::ADMIN_SEARCH_FIELD_VALUE => 'null',
+        ]);
+        $this->assertSame('NOT EXISTS', $search[0]['compare']);
+        remove_all_filters(RestrictManagePosts::TAG_FILTER_META_KEYS);
+    }
+
     public function testOnlyRegisteredMetaKeysCanBeFiltered(): void
     {
         remove_all_filters(RestrictManagePosts::TAG_FILTER_META_KEYS);
