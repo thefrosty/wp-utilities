@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\PostMeta;
 
-use BlakvGhost\PHPValidator\Validator;
-use BlakvGhost\PHPValidator\ValidatorException;
+use Respect\Validation\Exceptions\NestedValidationException;
+use Respect\Validation\Exceptions\ValidationException as RespectValidationException;
+use Respect\Validation\Rules;
+use Respect\Validation\Validatable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsArray;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsCallable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
+use TheFrosty\WpUtilities\Exceptions\ValidationException;
 use TheFrosty\WpUtilities\PostMeta\Fields\AbstractField;
 use TheFrosty\WpUtilities\PostMeta\Fields\Text;
+use function array_walk_recursive;
+use function implode;
 use function register_post_meta;
 
 /**
@@ -19,6 +24,11 @@ use function register_post_meta;
  */
 class FieldsRegistrar
 {
+
+    /**
+     * The meta types register_meta() supports.
+     */
+    public const array META_TYPES = ['string', 'boolean', 'integer', 'number', 'array', 'object'];
 
     public static array $fields;
 
@@ -31,7 +41,7 @@ class FieldsRegistrar
      * @type string $type The type of data associated with this meta key.
      * @param string $object_type Type of object metadata is for. Accepts 'blog', 'post', 'comment', 'term',
      *  'user', or any other object type with an associated meta table.
-     * @throws ValidatorException
+     * @throws ValidationException
      */
     public static function add(array $args, string $type, string $object_type = 'post'): void
     {
@@ -46,7 +56,7 @@ class FieldsRegistrar
             'single' => false,
             'sanitize_callback' => 'sanitize_text_field',
             'show_in_rest' => false,
-            'type' => 'string', // Valid values are 'string', 'boolean', 'integer', 'number', 'array', and 'object'.
+            'type' => 'string', // See self::META_TYPES.
             'types' => [$type], // Post Types (post, page, user, etc.) this field applies to.
             'revisions_enabled' => false,
         ];
@@ -89,29 +99,47 @@ class FieldsRegistrar
     /**
      * Validate the field args.
      * @param array $args See {@see register_meta()} for a list of supported arguments.
-     * @throws ValidatorException
+     * @throws ValidationException
      */
     protected static function validate(array $args): void
     {
-        $rules = [
-            'description' => ['string'],
-            'id' => ['required', 'string'],
-            'field' => ['required', new IsInstanceOf([AbstractField::class])],
-            'sanitize_callback' => ['nullable', new IsCallable()],
-            'single' => ['bool'],
-            'type' => ['required', 'in:string,boolean,integer,number,array,object'],
-            'types' => ['required', new IsArray()],
-        ];
-        $validator = new Validator($args, $rules);
-        if (!$validator->isValid()) {
+        try {
+            self::getValidator()->assert($args);
+        } catch (RespectValidationException $exception) {
             $messages = [];
-            foreach ($validator->getErrors() as $fieldErrors) {
-                foreach ($fieldErrors as $fieldError) {
-                    $messages[] = $fieldError;
-                }
+            if ($exception instanceof NestedValidationException) {
+                // getMessages() is keyed by rule and nested by rule groups.
+                $nested = $exception->getMessages();
+                array_walk_recursive(
+                    $nested,
+                    static function (mixed $message) use (&$messages): void {
+                        $messages[] = (string)$message;
+                    }
+                );
             }
 
-            throw new ValidatorException(implode("\n", $messages));
+            throw new ValidationException(
+                implode("\n", $messages !== [] ? $messages : [$exception->getMessage()]),
+                0,
+                $exception
+            );
         }
+    }
+
+    /**
+     * The rules for the field args.
+     * @return Validatable
+     */
+    protected static function getValidator(): Validatable
+    {
+        return new Rules\AllOf(
+            new Rules\Key('description', new Rules\StringType(), false),
+            new Rules\Key('id', new Rules\StringType()),
+            new Rules\Key('field', new IsInstanceOf([AbstractField::class])),
+            new Rules\Key('sanitize_callback', new Rules\Nullable(new IsCallable()), false),
+            new Rules\Key('single', new Rules\BoolType(), false),
+            new Rules\Key('type', new Rules\In(self::META_TYPES, true)),
+            new Rules\Key('types', new IsArray())
+        );
     }
 }

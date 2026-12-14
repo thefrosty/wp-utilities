@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\Tests\PostMeta;
 
-use BlakvGhost\PHPValidator\ValidatorException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\UsesClass;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsArray;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsCallable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
+use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOfException;
+use TheFrosty\WpUtilities\Exceptions\ValidationException;
 use TheFrosty\WpUtilities\PostMeta\Fields\Text;
 use TheFrosty\WpUtilities\PostMeta\FieldsRegistrar;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
@@ -23,6 +24,7 @@ use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 #[UsesClass(IsArray::class)]
 #[UsesClass(IsCallable::class)]
 #[UsesClass(IsInstanceOf::class)]
+#[UsesClass(IsInstanceOfException::class)]
 #[UsesClass(Text::class)]
 #[Group('post-meta')]
 class FieldsRegistrarTest extends TestCase
@@ -54,7 +56,41 @@ class FieldsRegistrarTest extends TestCase
 
     public function testAddRejectsInvalidFieldArgs(): void
     {
-        $this->expectException(ValidatorException::class);
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('id must be of type string');
         FieldsRegistrar::add(['label' => 'Missing id'], 'post');
+    }
+
+    public function testAddReportsEveryInvalidArg(): void
+    {
+        try {
+            FieldsRegistrar::add([
+                'description' => 5,
+                'field' => 'NotAField',
+                'id' => 'x',
+                'sanitize_callback' => 'not_a_real_function_name',
+                'single' => 'yes',
+                'type' => 'nope',
+                'types' => 'post',
+            ], 'post');
+            $this->fail('Expected a ValidationException.');
+        } catch (ValidationException $exception) {
+            $messages = explode("\n", $exception->getMessage());
+            $this->assertCount(6, $messages);
+            $this->assertContains('description must be of type string', $messages);
+            $this->assertContains('sanitize_callback must be callable', $messages);
+            $this->assertContains('single must be of type boolean', $messages);
+            $this->assertContains('types must be of type array', $messages);
+            $this->assertStringStartsWith('field must be an instance of', $messages[1]);
+            $this->assertStringStartsWith('type must be in', $messages[4]);
+            $this->assertInstanceOf(\Respect\Validation\Exceptions\NestedValidationException::class, $exception->getPrevious());
+            $this->assertSame([], FieldsRegistrar::$fields ?? [], 'Nothing is registered.');
+        }
+    }
+
+    public function testNullSanitizeCallbackIsAllowed(): void
+    {
+        FieldsRegistrar::add(['id' => 'nullable_cb', 'sanitize_callback' => null], 'post');
+        $this->assertInstanceOf(Text::class, FieldsRegistrar::get('nullable_cb', 'post'));
     }
 }
