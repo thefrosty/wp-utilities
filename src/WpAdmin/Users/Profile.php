@@ -42,6 +42,18 @@ class Profile extends AbstractContainerProvider implements HttpFoundationRequest
     public const string NONCE_ACTION_S = 'user_%d';
 
     /**
+     * Is the field hidden from the current user? A field is hidden when its condition returns `true`.
+     * @param UserMetaField $field
+     * @return bool
+     */
+    public static function isFieldHidden(UserMetaField $field): bool
+    {
+        $condition = $field->getCondition();
+
+        return is_callable($condition) && $condition() === true;
+    }
+
+    /**
      * Add class hooks.
      */
     public function addHooks(): void
@@ -124,18 +136,6 @@ class Profile extends AbstractContainerProvider implements HttpFoundationRequest
             $value = self::sanitizeFieldValue($field, (string)$value);
             update_user_meta($user_id, $field->getName(), $value, $prev_value);
         }
-    }
-
-    /**
-     * Is the field hidden from the current user? A field is hidden when its condition returns `true`.
-     * @param UserMetaField $field
-     * @return bool
-     */
-    public static function isFieldHidden(UserMetaField $field): bool
-    {
-        $condition = $field->getCondition();
-
-        return is_callable($condition) && $condition() === true;
     }
 
     /**

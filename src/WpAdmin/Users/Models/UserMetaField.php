@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace TheFrosty\WpUtilities\WpAdmin\Users\Models;
 
 use Closure;
-use TheFrosty\WpUtilities\WpAdmin\Users\Fields\Type;
 use TheFrosty\WpUtilities\Models\BaseModel;
+use TheFrosty\WpUtilities\WpAdmin\Users\Fields\Type;
 
 /**
  * Class UserMetaField
@@ -60,30 +60,12 @@ class UserMetaField extends BaseModel
     }
 
     /**
-     * Set field condition.
-     * @param Closure $condition
-     */
-    protected function setCondition(Closure $condition): void
-    {
-        $this->condition = $condition;
-    }
-
-    /**
      * Get field description.
      * @return string|null
      */
     public function getDescription(): ?string
     {
         return $this->description;
-    }
-
-    /**
-     * Set field description.
-     * @param string $description
-     */
-    protected function setDescription(string $description): void
-    {
-        $this->description = $description;
     }
 
     /**
@@ -96,30 +78,12 @@ class UserMetaField extends BaseModel
     }
 
     /**
-     * Set field label.
-     * @param string $label
-     */
-    protected function setLabel(string $label): void
-    {
-        $this->label = $label;
-    }
-
-    /**
      * Get field name.
      * @return string
      */
     public function getName(): string
     {
         return $this->name;
-    }
-
-    /**
-     * Set field name.
-     * @param string $name
-     */
-    protected function setName(string $name): void
-    {
-        $this->name = $name;
     }
 
     /**
@@ -131,6 +95,42 @@ class UserMetaField extends BaseModel
     public function getType(): Type
     {
         return $this->type;
+    }
+
+    /**
+     * Set field condition.
+     * @param Closure $condition
+     */
+    protected function setCondition(Closure $condition): void
+    {
+        $this->condition = $condition;
+    }
+
+    /**
+     * Set field description.
+     * @param string $description
+     */
+    protected function setDescription(string $description): void
+    {
+        $this->description = $description;
+    }
+
+    /**
+     * Set field label.
+     * @param string $label
+     */
+    protected function setLabel(string $label): void
+    {
+        $this->label = $label;
+    }
+
+    /**
+     * Set field name.
+     * @param string $name
+     */
+    protected function setName(string $name): void
+    {
+        $this->name = $name;
     }
 
     /**

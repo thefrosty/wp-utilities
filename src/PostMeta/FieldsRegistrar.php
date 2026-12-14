@@ -75,6 +75,23 @@ class FieldsRegistrar implements ValidatorInterface
     }
 
     /**
+     * The rules for the field args.
+     * @return Validatable
+     */
+    public static function getValidator(): Validatable
+    {
+        return new Rules\AllOf(
+            new Rules\Key('description', new Rules\StringType(), false),
+            new Rules\Key('id', new Rules\StringType()),
+            new Rules\Key('field', new IsInstanceOf([AbstractField::class])),
+            new Rules\Key('sanitize_callback', new Rules\Nullable(new IsCallable()), false),
+            new Rules\Key('single', new Rules\BoolType(), false),
+            new Rules\Key('type', new Rules\In(self::META_TYPES, true)),
+            new Rules\Key('types', new IsArray())
+        );
+    }
+
+    /**
      * Internally store and register field data.
      * @param array<string, mixed> $args See {@see register_meta()} for a list of supported arguments.
      */
@@ -103,22 +120,5 @@ class FieldsRegistrar implements ValidatorInterface
     protected static function validate(array $args): void
     {
         self::assertValid($args);
-    }
-
-    /**
-     * The rules for the field args.
-     * @return Validatable
-     */
-    public static function getValidator(): Validatable
-    {
-        return new Rules\AllOf(
-            new Rules\Key('description', new Rules\StringType(), false),
-            new Rules\Key('id', new Rules\StringType()),
-            new Rules\Key('field', new IsInstanceOf([AbstractField::class])),
-            new Rules\Key('sanitize_callback', new Rules\Nullable(new IsCallable()), false),
-            new Rules\Key('single', new Rules\BoolType(), false),
-            new Rules\Key('type', new Rules\In(self::META_TYPES, true)),
-            new Rules\Key('types', new IsArray())
-        );
     }
 }

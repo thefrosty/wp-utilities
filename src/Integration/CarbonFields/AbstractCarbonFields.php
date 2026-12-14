@@ -26,7 +26,10 @@ abstract class AbstractCarbonFields extends AbstractContainerProvider implements
 
     use FieldsFactory;
 
-    // Unique id of the container.
+    /**
+     * Unique id of the container.
+     * @var string $id
+     */
     protected string $id = 'wp_utilities_';
 
     /**

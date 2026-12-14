@@ -38,24 +38,24 @@ class PageTemplate extends BaseModel
         return $this->description;
     }
 
-    protected function setDescription(string $description): void
-    {
-        $this->description = $description;
-    }
-
     public function getFile(): string
     {
         return $this->file;
     }
 
-    protected function setFile(string $file): void
-    {
-        $this->file = $file;
-    }
-
     public function getPath(): string
     {
         return $this->path;
+    }
+
+    protected function setDescription(string $description): void
+    {
+        $this->description = $description;
+    }
+
+    protected function setFile(string $file): void
+    {
+        $this->file = $file;
     }
 
     protected function setPath(string $path): void

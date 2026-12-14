@@ -27,15 +27,6 @@ class Capabilities implements WpHooksInterface
     public const string DO_NOT_ALLOW = 'do_not_allow';
 
     /**
-     * Add class hooks.
-     */
-    public function addHooks(): void
-    {
-        $this->addFilter('map_meta_cap', [$this, 'mapDoNotAllowCap'], 99, 4);
-        $this->addFilter('editable_roles', [$this, 'removeSuperAdminRole']);
-    }
-
-    /**
      * Does the user have a "role".
      * @param int $user_id User ID.
      * @param string $role User ID.
@@ -58,6 +49,15 @@ class Capabilities implements WpHooksInterface
     public static function userHasSuperAdminRole(int $user_id): bool
     {
         return self::userHasRole($user_id, RoleManager::ROLE_SUPER_ADMIN);
+    }
+
+    /**
+     * Add class hooks.
+     */
+    public function addHooks(): void
+    {
+        $this->addFilter('map_meta_cap', [$this, 'mapDoNotAllowCap'], 99, 4);
+        $this->addFilter('editable_roles', [$this, 'removeSuperAdminRole']);
     }
 
     /**

@@ -174,6 +174,15 @@ trait Hash
     }
 
     /**
+     * Use the Illuminate Encrypter package if installed?
+     * @return bool
+     */
+    protected static function useEncrypter(): bool
+    {
+        return apply_filters('wp_utilities_use_encrypter_package', false, static::class) === true;
+    }
+
+    /**
      * Get a sha256 hash key.
      * @param string|null $data
      * @return string
@@ -266,14 +275,5 @@ trait Hash
         $encrypters[hash('sha256', $key)] ??= new Encrypter($key, self::getCipher());
 
         return $encrypters[hash('sha256', $key)];
-    }
-
-    /**
-     * Use the Illuminate Encrypter package if installed?
-     * @return bool
-     */
-    protected static function useEncrypter(): bool
-    {
-        return apply_filters('wp_utilities_use_encrypter_package', false, static::class) === true;
     }
 }

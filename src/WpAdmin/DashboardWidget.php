@@ -48,6 +48,15 @@ class DashboardWidget implements WpHooksInterface
     }
 
     /**
+     * Return the current Widget object.
+     * @return Widget
+     */
+    public function getWidget(): Widget
+    {
+        return $this->widget;
+    }
+
+    /**
      * Load additional hooks for this class.
      */
     protected function loadIndexPhp(): void
@@ -77,15 +86,6 @@ class DashboardWidget implements WpHooksInterface
                 );
             }
         );
-    }
-
-    /**
-     * Return the current Widget object.
-     * @return Widget
-     */
-    public function getWidget(): Widget
-    {
-        return $this->widget;
     }
 
     /**
