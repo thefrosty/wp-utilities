@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\WpAdmin;
 
+use Composer\InstalledVersions;
 use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestInterface;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestTrait;
@@ -12,9 +13,7 @@ use WP_Query;
 use function apply_filters;
 use function array_pad;
 use function defined;
-use function esc_attr;
 use function esc_html__;
-use function esc_url;
 use function explode;
 use function in_array;
 use function is_admin;
@@ -24,11 +23,19 @@ use function is_string;
 use function preg_match;
 use function sanitize_text_field;
 use function sprintf;
-use function strcasecmp;
+use function str_starts_with;
+use function strlen;
+use function strtoupper;
+use function substr;
+use function trailingslashit;
 use function wp_enqueue_script;
+use function wp_enqueue_script_module;
 use function wp_enqueue_style;
 use function wp_register_script;
+use function wp_register_script_module;
 use function wp_register_style;
+use function wp_script_is;
+use function wp_style_is;
 use const SCRIPT_DEBUG;
 
 /**
@@ -47,7 +54,6 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
     public function addHooks(): void
     {
         $this->addAction('admin_enqueue_scripts', [$this, 'enqueueScripts'], 19);
-        $this->addFilter('script_loader_tag', [$this, 'modifyScriptType'], 10, 3);
         $this->addAction('restrict_manage_posts', [$this, 'addManagePostsHtml']);
         $this->addAction('pre_get_posts', [$this, 'preGetPostsFilterMetaQuery']);
     }
@@ -96,7 +102,73 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
     }
 
     /**
+     * The package name, for its installed version.
+     */
+    public const string PACKAGE = 'thefrosty/wp-utilities';
+
+    /**
+     * The jsDelivr URL of this package's `assets/js/` directory, for a version (tag without the "v", or a commit).
+     */
+    public const string ASSETS_CDN_URL = 'https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@%s/assets/js/';
+
+    /**
+     * The jsDelivr URL of Tom Select's `dist/` directory, for a version.
+     */
+    public const string TOM_SELECT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tom-select@%s/dist/';
+
+    /**
+     * The asset version used when the installed version can't be read: the latest 4.x.
+     */
+    private const string ASSETS_VERSION_FALLBACK = '4';
+
+    /**
+     * The installed version of this package, for its asset URLs (see `resolveAssetsVersion()`).
+     * @return string
+     */
+    public static function getAssetsVersion(): string
+    {
+        $installed = InstalledVersions::isInstalled(self::PACKAGE);
+
+        return self::resolveAssetsVersion(
+            $installed ? InstalledVersions::getPrettyVersion(self::PACKAGE) : null,
+            $installed ? InstalledVersions::getReference(self::PACKAGE) : null
+        );
+    }
+
+    /**
+     * The asset version for an installed version: "4.5.2" for a tag ("v4.5.2" or "4.5.2"), the commit for anything
+     * else (e.g. a branch), or "4" when neither is known.
+     * @param string|null $pretty_version Composer's pretty version.
+     * @param string|null $reference The installed commit.
+     * @return string
+     */
+    public static function resolveAssetsVersion(?string $pretty_version, ?string $reference): string
+    {
+        if ($pretty_version !== null && preg_match('/^v?(?P<version>\d+\.\d+\.\d+)$/', $pretty_version, $matches)) {
+            return $matches['version'];
+        }
+
+        return $reference !== null && preg_match('/^[0-9a-f]{7,40}$/', $reference) ?
+            $reference : self::ASSETS_VERSION_FALLBACK;
+    }
+
+    /**
+     * The URL of this package's `assets/js/` directory. Defaults to jsDelivr, pinned to the installed version.
+     * Filter it (`TAG_FILTER_ASSETS_URL`) to serve the assets from the site instead.
+     * @return string
+     */
+    public static function getAssetsUrl(): string
+    {
+        $default = sprintf(self::ASSETS_CDN_URL, self::getAssetsVersion());
+        $url = apply_filters(self::TAG_FILTER_ASSETS_URL, $default);
+
+        return trailingslashit(is_string($url) && $url !== '' ? $url : $default);
+    }
+
+    /**
      * Enqueue Scripts.
+     * The filters are script modules (`MODULE`, importing `MODULE_UTILITY_FUNCTIONS`). The classic scripts in
+     * `TAG_FILTER_SCRIPT_DEPENDENCIES` (default: Tom Select) are enqueued with them, with their same-handle styles.
      * @param string $hook
      */
     protected function enqueueScripts(string $hook): void
@@ -108,57 +180,50 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
         }
 
         $min = defined('SCRIPT_DEBUG') && SCRIPT_DEBUG ? '' : '.min';
-        if (!wp_style_is('select2', 'registered')) {
+        $tom_select = sprintf(self::TOM_SELECT_CDN_URL, self::TOM_SELECT_VERSION);
+        if (!wp_style_is(self::HANDLE_TOM_SELECT, 'registered')) {
             wp_register_style(
-                'select2',
-                sprintf('https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2%s.css', $min),
-                ver: '4.0.13'
+                self::HANDLE_TOM_SELECT,
+                sprintf('%scss/tom-select.default%s.css', $tom_select, $min),
+                ver: self::TOM_SELECT_VERSION
             );
         }
 
-        if (!wp_script_is('select2', 'registered')) {
+        if (!wp_script_is(self::HANDLE_TOM_SELECT, 'registered')) {
             wp_register_script(
-                'select2',
-                sprintf('https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2%s.js', $min),
-                ['jquery'],
-                '4.0.13',
-                args: true
+                self::HANDLE_TOM_SELECT,
+                sprintf('%sjs/tom-select.complete%s.js', $tom_select, $min),
+                ver: self::TOM_SELECT_VERSION,
+                args: ['in_footer' => true]
             );
         }
 
-        wp_register_script(
-            self::HANDLE_UTILITY_FUNCTIONS,
-            sprintf('https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@3/assets/js/utilities/functions%s.js', $min),
-            args: ['in_footer' => true]
+        // The URLs are pinned to the installed version, so no `?ver=`.
+        $assets = self::getAssetsUrl();
+        wp_register_script_module(
+            self::MODULE_UTILITY_FUNCTIONS,
+            sprintf('%sutilities/functions%s.js', $assets, $min),
+            version: null
         );
-        wp_register_script(
-            self::HANDLE,
-            sprintf('https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@3/assets/js/%s%s.js', self::HANDLE, $min),
-            (array)apply_filters(self::TAG_FILTER_SCRIPT_DEPENDENCIES, ['select2', self::HANDLE_UTILITY_FUNCTIONS]),
-            args: ['in_footer' => true]
+        wp_register_script_module(
+            self::MODULE,
+            sprintf('%s%s%s.js', $assets, self::HANDLE, $min),
+            [self::MODULE_UTILITY_FUNCTIONS],
+            null
         );
-        wp_enqueue_style('select2');
-        wp_enqueue_script(self::HANDLE);
-    }
 
-    /**
-     * Change the script `$tag` and use "module" for the type.
-     * @param string $tag The `<script>` tag for the enqueued script.
-     * @param string $handle The script's registered handle.
-     * @param string $src The script's source URL.
-     * @return string
-     */
-    protected function modifyScriptType(string $tag, string $handle, string $src): string
-    {
-        if ($handle !== self::HANDLE_UTILITY_FUNCTIONS) {
-            return $tag;
+        foreach ((array)apply_filters(self::TAG_FILTER_SCRIPT_DEPENDENCIES, [self::HANDLE_TOM_SELECT]) as $handle) {
+            if (!is_string($handle)) {
+                continue;
+            }
+
+            wp_enqueue_script($handle);
+            if (wp_style_is($handle, 'registered')) {
+                wp_enqueue_style($handle);
+            }
         }
 
-        return sprintf(
-            "<script type='module' src='%s' id='%s-js'></script>\n",
-            esc_url($src),
-            esc_attr($handle)
-        );
+        wp_enqueue_script_module(self::MODULE);
     }
 
     /**
@@ -199,90 +264,79 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
     {
         global $pagenow;
 
-        if (
-            !is_admin() ||
-            ($pagenow !== 'edit.php') ||
-            !$query->is_main_query() ||
-            !$this->getRequest()->query->has(self::ADMIN_FILTER_FIELD_NAME) ||
-            !$this->getRequest()->query->has(self::ADMIN_FILTER_FIELD_VALUE)
-        ) {
+        if (!is_admin() || ($pagenow !== 'edit.php') || !$query->is_main_query()) {
+            return;
+        }
+
+        $meta_key = $this->getQueryArg(self::ADMIN_FILTER_FIELD_NAME);
+        $meta_value = $this->getQueryArg(self::ADMIN_FILTER_FIELD_VALUE);
+        if ($meta_key === null || $meta_value === null) {
             return;
         }
 
         // Only allow filtering by the meta keys registered for this post type (not arbitrary/private meta).
         $post_type = is_string($query->get('post_type')) && $query->get('post_type') !== '' ?
             $query->get('post_type') : 'post';
-        $meta_key = $this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME);
         $allowed_keys = self::getAllowedMetaKeys($post_type);
-        if (!empty($meta_key) && !in_array($meta_key, $allowed_keys, true)) {
+        if ($meta_key !== '' && !in_array($meta_key, $allowed_keys, true)) {
             return;
         }
 
-        if (
-            !empty($this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME)) &&
-            !empty($this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_VALUE))
-        ) {
-            $value = $this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_VALUE);
-            if (str_contains($value, 'COMPARE:')) {
-                [, $compare, $value] = array_pad(explode(':', $value), 3, '');
+        if ($meta_key !== '' && $meta_value !== '') {
+            $compare = '';
+            // `COMPARE:{operator}:{value}`; the value may contain colons.
+            if (str_starts_with($meta_value, self::COMPARE_PREFIX)) {
+                [$compare, $meta_value] = array_pad(
+                    explode(':', substr($meta_value, strlen(self::COMPARE_PREFIX)), 2),
+                    2,
+                    ''
+                );
             }
 
             $query->set('meta_query', [
                 [
-                    'key' => $this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME),
-                    'value' => sanitize_text_field($value),
-                    'compare' => $compare ?? '=', // Default to `=`.
+                    'key' => $meta_key,
+                    'value' => sanitize_text_field($meta_value),
+                    'compare' => $compare !== '' ? $compare : '=',
                 ],
             ]);
         }
 
         // Allow "advanced search" before custom search field value.
-        if (
-            $this->advancedSearch(
-                $this->getRequest()->query->get(self::ADMIN_SEARCH_FIELD_VALUE),
-                $query,
-                $allowed_keys
-            )
-        ) {
+        $search = $this->getQueryArg(self::ADMIN_SEARCH_FIELD_VALUE) ?? '';
+        if ($this->advancedSearch($search, $query, $allowed_keys) || $search === '' || $meta_key === '') {
             return;
         }
 
-        if (
-            $this->getRequest()->query->has(self::ADMIN_SEARCH_FIELD_VALUE) &&
-            !empty($this->getRequest()->query->get(self::ADMIN_SEARCH_FIELD_VALUE)) &&
-            !empty($this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME))
-        ) {
-            $value = $this->getRequest()->query->get(self::ADMIN_SEARCH_FIELD_VALUE);
-            if (strcasecmp($value, 'NULL') === 0 || strcasecmp($value, 'EMPTY') === 0) {
-                $query->set('meta_query', [
-                    [
-                        'key' => $this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME),
-                        'compare' => 'NOT EXISTS',
-                    ],
-                ]);
-
-                return;
-            }
-
+        if (in_array(strtoupper($search), self::SEARCH_MISSING_VALUES, true)) {
             $query->set('meta_query', [
                 [
-                    'key' => $this->getRequest()->query->get(self::ADMIN_FILTER_FIELD_NAME),
-                    'value' => sanitize_text_field($value),
+                    'key' => $meta_key,
+                    'compare' => 'NOT EXISTS',
                 ],
             ]);
+
+            return;
         }
+
+        $query->set('meta_query', [
+            [
+                'key' => $meta_key,
+                'value' => sanitize_text_field($search),
+            ],
+        ]);
     }
 
     /**
      * Maybe create a custom query for advanced searching based on passed key value.
-     * @param mixed $value
+     * @param string $value
      * @param WP_Query $query
      * @param string[] $allowed_keys Meta keys allowed for the post type.
      * @return bool|null
      */
-    private function advancedSearch(mixed $value, WP_Query $query, array $allowed_keys = []): ?bool
+    private function advancedSearch(string $value, WP_Query $query, array $allowed_keys = []): ?bool
     {
-        if (empty($value)) {
+        if ($value === '') {
             return null;
         }
 
