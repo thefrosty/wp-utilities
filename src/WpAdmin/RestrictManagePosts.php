@@ -122,24 +122,33 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
     private const string ASSETS_VERSION_FALLBACK = '4';
 
     /**
-     * The installed version of this package, for its asset URLs: "4.5.2" for a tag, the commit for anything else (a
-     * branch), or "4" when Composer doesn't know it.
+     * The installed version of this package, for its asset URLs (see `resolveAssetsVersion()`).
      * @return string
      */
     public static function getAssetsVersion(): string
     {
-        if (!InstalledVersions::isInstalled(self::PACKAGE)) {
-            return self::ASSETS_VERSION_FALLBACK;
-        }
+        $installed = InstalledVersions::isInstalled(self::PACKAGE);
 
-        $pretty = InstalledVersions::getPrettyVersion(self::PACKAGE);
-        if (is_string($pretty) && preg_match('/^v?(?P<version>\d+\.\d+\.\d+)$/', $pretty, $matches)) {
+        return self::resolveAssetsVersion(
+            $installed ? InstalledVersions::getPrettyVersion(self::PACKAGE) : null,
+            $installed ? InstalledVersions::getReference(self::PACKAGE) : null
+        );
+    }
+
+    /**
+     * The asset version for an installed version: "4.5.2" for a tag ("v4.5.2" or "4.5.2"), the commit for anything
+     * else (e.g. a branch), or "4" when neither is known.
+     * @param string|null $pretty_version Composer's pretty version.
+     * @param string|null $reference The installed commit.
+     * @return string
+     */
+    public static function resolveAssetsVersion(?string $pretty_version, ?string $reference): string
+    {
+        if ($pretty_version !== null && preg_match('/^v?(?P<version>\d+\.\d+\.\d+)$/', $pretty_version, $matches)) {
             return $matches['version'];
         }
 
-        $reference = InstalledVersions::getReference(self::PACKAGE);
-
-        return is_string($reference) && preg_match('/^[0-9a-f]{7,40}$/', $reference) ?
+        return $reference !== null && preg_match('/^[0-9a-f]{7,40}$/', $reference) ?
             $reference : self::ASSETS_VERSION_FALLBACK;
     }
 

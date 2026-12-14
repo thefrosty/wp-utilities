@@ -313,6 +313,26 @@ class RestrictManagePostsTest extends TestCase
 
         $this->assertFalse(wp_script_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
         $this->assertFalse(wp_style_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
+
+        // Non-string handles are skipped.
+        add_filter(
+            RestrictManagePosts::TAG_FILTER_SCRIPT_DEPENDENCIES,
+            static fn(): array => [42, null, RestrictManagePosts::HANDLE_TOM_SELECT]
+        );
+        $enqueue->invoke($this->manager, 'edit.php');
+        remove_all_filters(RestrictManagePosts::TAG_FILTER_SCRIPT_DEPENDENCIES);
+        $this->assertTrue(wp_script_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
+    }
+
+    public function testResolveAssetsVersion(): void
+    {
+        $commit = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+        $this->assertSame('4.5.2', RestrictManagePosts::resolveAssetsVersion('v4.5.2', $commit));
+        $this->assertSame('4.5.2', RestrictManagePosts::resolveAssetsVersion('4.5.2', $commit));
+        // A branch uses its commit.
+        $this->assertSame($commit, RestrictManagePosts::resolveAssetsVersion('dev-develop', $commit));
+        $this->assertSame('4', RestrictManagePosts::resolveAssetsVersion('dev-develop', 'not-a-commit'));
+        $this->assertSame('4', RestrictManagePosts::resolveAssetsVersion(null, null));
     }
 
     public function testAssetsVersionAndUrl(): void
