@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\Attributes\UsesTrait;
 use ReflectionProperty;
+use TheFrosty\WpUtilities\Api\Validation\ValidatorTrait;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsArray;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsCallable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
@@ -31,6 +32,7 @@ use WP_Post;
 #[UsesClass(IsInstanceOf::class)]
 #[UsesClass(Text::class)]
 #[UsesTrait(HttpFoundationRequestTrait::class)]
+#[UsesTrait(ValidatorTrait::class)]
 #[Group('post-meta')]
 class PostMetaManagerTest extends TestCase
 {

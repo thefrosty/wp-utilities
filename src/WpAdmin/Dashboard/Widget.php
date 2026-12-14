@@ -4,16 +4,26 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\WpAdmin\Dashboard;
 
+use Respect\Validation\Rules;
+use Respect\Validation\Validatable;
+use TheFrosty\WpUtilities\Api\Validation\ValidatorInterface;
+use TheFrosty\WpUtilities\Api\Validation\ValidatorTrait;
 use TheFrosty\WpUtilities\Models\BaseModel;
+use function _doing_it_wrong;
+use function esc_html;
+use function implode;
 use function in_array;
+use function is_string;
 use function strtolower;
 
 /**
  * Class Widget
  * @package TheFrosty\WpUtilities\WpAdmin\Dashboard
  */
-class Widget extends BaseModel
+class Widget extends BaseModel implements ValidatorInterface
 {
+
+    use ValidatorTrait;
 
     public const string FEED_URL = 'feed_url';
     public const string TYPE = 'type';
@@ -21,6 +31,7 @@ class Widget extends BaseModel
     public const string TYPE_RSS = 'rss';
     public const string WIDGET_ID = 'widget_id';
     public const string WIDGET_NAME = 'widget_name';
+    public const array TYPES = [self::TYPE_REST, self::TYPE_RSS];
 
     /** @var string $feed_url */
     private string $feed_url;
@@ -33,6 +44,49 @@ class Widget extends BaseModel
 
     /** @var string $widget_name */
     private string $widget_name;
+
+    /**
+     * Widget constructor.
+     * Invalid args are reported with `_doing_it_wrong()` (shown when `WP_DEBUG` is on); the widget is still built,
+     * with an unknown type falling back to `TYPE_REST`.
+     * @param array|null $fields
+     */
+    public function __construct(?array $fields = null)
+    {
+        self::reportInvalidArgs($fields ?? []);
+        parent::__construct($fields);
+    }
+
+    /**
+     * The rules for the widget args.
+     * @return Validatable
+     */
+    public static function getValidator(): Validatable
+    {
+        return new Rules\AllOf(
+            new Rules\Key(self::FEED_URL, new Rules\Url()),
+            new Rules\Key(self::TYPE, new Rules\In(self::TYPES, true), false),
+            new Rules\Key(self::WIDGET_ID, new Rules\AllOf(new Rules\StringType(), new Rules\NotEmpty())),
+            new Rules\Key(self::WIDGET_NAME, new Rules\StringType())
+        );
+    }
+
+    /**
+     * Report invalid args with `_doing_it_wrong()`.
+     * @param array $fields
+     */
+    private static function reportInvalidArgs(array $fields): void
+    {
+        // The type is matched case-insensitively (see setType()).
+        if (is_string($fields[self::TYPE] ?? null)) {
+            $fields[self::TYPE] = strtolower($fields[self::TYPE]);
+        }
+
+        $errors = self::getValidationErrors($fields);
+        if ($errors !== []) {
+            _doing_it_wrong(__METHOD__, esc_html(implode('; ', $errors)), '4.6.0');
+        }
+    }
 
     /**
      * Set the feed URL.
@@ -76,7 +130,8 @@ class Widget extends BaseModel
      */
     protected function setType(string $type): void
     {
-        if (!in_array(strtolower($type), [self::TYPE_REST, self::TYPE_RSS], strict: true)) {
+        $type = strtolower($type);
+        if (!in_array($type, self::TYPES, strict: true)) {
             return;
         }
 

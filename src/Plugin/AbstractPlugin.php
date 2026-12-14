@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace TheFrosty\WpUtilities\Plugin;
 
 use InvalidArgumentException;
+use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
 use function add_action;
 use function call_user_func;
-use function class_implements;
 use function filemtime;
-use function in_array;
 use function is_admin;
 use function ltrim;
 use function rtrim;
@@ -421,7 +420,7 @@ abstract class AbstractPlugin implements PluginInterface
     {
         if (!$this->classImplementsWpHooks($wp_hook)) {
             throw new InvalidArgumentException(
-                sprintf('Expected a %s interface, but got %s', WpHooksInterface::class, $wp_hook)
+                sprintf('Expected a class implementing %s, but got %s', WpHooksInterface::class, $wp_hook)
             );
         }
 
@@ -446,11 +445,13 @@ abstract class AbstractPlugin implements PluginInterface
 
     /**
      * Does the class implement the required `WpHooksInterface` class interface?
+     * `IsInstanceOf` returns false for a class that doesn't exist: class_implements() returned false there, and
+     * in_array() threw a TypeError on it.
      * @param string $wp_hook
      * @return bool
      */
     private function classImplementsWpHooks(string $wp_hook): bool
     {
-        return in_array(WpHooksInterface::class, class_implements($wp_hook), strict: true);
+        return new IsInstanceOf([WpHooksInterface::class])->validate($wp_hook);
     }
 }
