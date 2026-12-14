@@ -45,6 +45,7 @@
     "rector/rector": "^2.8",
     "roots/wordpress": "^7.0",
     "szepeviktor/phpstan-wordpress": "^2.0",
+    "thefrosty/coding-standard": "dev-main",
     "thefrosty/wp-utilities-dev": "dev-main",
     "wp-phpunit/wp-phpunit": "^7.0",
     "yoast/phpunit-polyfills": "^4.0"
