@@ -19,6 +19,13 @@ abstract class AbstractSingleton implements SingletonInterface
     private static array $instances = [];
 
     /**
+     * AbstractSingleton constructor.
+     */
+    final protected function __construct()
+    {
+    }
+
+    /**
      * Get the instance of the class.
      * @return static
      */
@@ -36,13 +43,6 @@ abstract class AbstractSingleton implements SingletonInterface
     public function __wakeup(): void
     {
         throw new RuntimeException(sprintf('Cannot unserialize %s', static::class));
-    }
-
-    /**
-     * AbstractSingleton constructor.
-     */
-    final protected function __construct()
-    {
     }
 
     /**

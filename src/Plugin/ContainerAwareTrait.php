@@ -29,6 +29,27 @@ trait ContainerAwareTrait
     private ?ContainerInterface $container = null;
 
     /**
+     * Enable access to the DI container by plugin consumers.
+     * @return ContainerInterface|null
+     */
+    public function getContainer(): ?ContainerInterface
+    {
+        return $this->container;
+    }
+
+    /**
+     * Set the container.
+     * @param ContainerInterface|null $container Dependency injection container.
+     * @return ContainerAwareTrait|AbstractContainerProvider|Plugin
+     */
+    public function setContainer(?ContainerInterface $container = null): self
+    {
+        $this->container = $container;
+
+        return $this;
+    }
+
+    /**
      * Proxy access to container entries.
      * @param string $name Entry ID.
      * @return mixed The entry, or `null` when there is no container.
@@ -69,26 +90,5 @@ trait ContainerAwareTrait
         throw new BadMethodCallException(
             sprintf('Call to undefined method %s::%s() (no callable container entry).', static::class, $method)
         );
-    }
-
-    /**
-     * Enable access to the DI container by plugin consumers.
-     * @return ContainerInterface|null
-     */
-    public function getContainer(): ?ContainerInterface
-    {
-        return $this->container;
-    }
-
-    /**
-     * Set the container.
-     * @param ContainerInterface|null $container Dependency injection container.
-     * @return ContainerAwareTrait|AbstractContainerProvider|Plugin
-     */
-    public function setContainer(?ContainerInterface $container = null): self
-    {
-        $this->container = $container;
-
-        return $this;
     }
 }
