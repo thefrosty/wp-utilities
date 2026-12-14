@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\WpAdmin;
 
+use Composer\InstalledVersions;
 use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestInterface;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestTrait;
@@ -12,9 +13,7 @@ use WP_Query;
 use function apply_filters;
 use function array_pad;
 use function defined;
-use function esc_attr;
 use function esc_html__;
-use function esc_url;
 use function explode;
 use function in_array;
 use function is_admin;
@@ -28,10 +27,15 @@ use function str_starts_with;
 use function strlen;
 use function strtoupper;
 use function substr;
+use function trailingslashit;
 use function wp_enqueue_script;
+use function wp_enqueue_script_module;
 use function wp_enqueue_style;
 use function wp_register_script;
+use function wp_register_script_module;
 use function wp_register_style;
+use function wp_script_is;
+use function wp_style_is;
 use const SCRIPT_DEBUG;
 
 /**
@@ -50,7 +54,6 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
     public function addHooks(): void
     {
         $this->addAction('admin_enqueue_scripts', [$this, 'enqueueScripts'], 19);
-        $this->addFilter('script_loader_tag', [$this, 'modifyScriptType'], 10, 3);
         $this->addAction('restrict_manage_posts', [$this, 'addManagePostsHtml']);
         $this->addAction('pre_get_posts', [$this, 'preGetPostsFilterMetaQuery']);
     }
@@ -99,7 +102,64 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
     }
 
     /**
+     * The package name, for its installed version.
+     */
+    public const string PACKAGE = 'thefrosty/wp-utilities';
+
+    /**
+     * The jsDelivr URL of this package's `assets/js/` directory, for a version (tag without the "v", or a commit).
+     */
+    public const string ASSETS_CDN_URL = 'https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@%s/assets/js/';
+
+    /**
+     * The jsDelivr URL of Tom Select's `dist/` directory, for a version.
+     */
+    public const string TOM_SELECT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tom-select@%s/dist/';
+
+    /**
+     * The asset version used when the installed version can't be read: the latest 4.x.
+     */
+    private const string ASSETS_VERSION_FALLBACK = '4';
+
+    /**
+     * The installed version of this package, for its asset URLs: "4.5.2" for a tag, the commit for anything else (a
+     * branch), or "4" when Composer doesn't know it.
+     * @return string
+     */
+    public static function getAssetsVersion(): string
+    {
+        if (!InstalledVersions::isInstalled(self::PACKAGE)) {
+            return self::ASSETS_VERSION_FALLBACK;
+        }
+
+        $pretty = InstalledVersions::getPrettyVersion(self::PACKAGE);
+        if (is_string($pretty) && preg_match('/^v?(?P<version>\d+\.\d+\.\d+)$/', $pretty, $matches)) {
+            return $matches['version'];
+        }
+
+        $reference = InstalledVersions::getReference(self::PACKAGE);
+
+        return is_string($reference) && preg_match('/^[0-9a-f]{7,40}$/', $reference) ?
+            $reference : self::ASSETS_VERSION_FALLBACK;
+    }
+
+    /**
+     * The URL of this package's `assets/js/` directory. Defaults to jsDelivr, pinned to the installed version.
+     * Filter it (`TAG_FILTER_ASSETS_URL`) to serve the assets from the site instead.
+     * @return string
+     */
+    public static function getAssetsUrl(): string
+    {
+        $default = sprintf(self::ASSETS_CDN_URL, self::getAssetsVersion());
+        $url = apply_filters(self::TAG_FILTER_ASSETS_URL, $default);
+
+        return trailingslashit(is_string($url) && $url !== '' ? $url : $default);
+    }
+
+    /**
      * Enqueue Scripts.
+     * The filters are script modules (`MODULE`, importing `MODULE_UTILITY_FUNCTIONS`). The classic scripts in
+     * `TAG_FILTER_SCRIPT_DEPENDENCIES` (default: Tom Select) are enqueued with them, with their same-handle styles.
      * @param string $hook
      */
     protected function enqueueScripts(string $hook): void
@@ -111,57 +171,50 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
         }
 
         $min = defined('SCRIPT_DEBUG') && SCRIPT_DEBUG ? '' : '.min';
-        if (!wp_style_is('select2', 'registered')) {
+        $tom_select = sprintf(self::TOM_SELECT_CDN_URL, self::TOM_SELECT_VERSION);
+        if (!wp_style_is(self::HANDLE_TOM_SELECT, 'registered')) {
             wp_register_style(
-                'select2',
-                sprintf('https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2%s.css', $min),
-                ver: '4.0.13'
+                self::HANDLE_TOM_SELECT,
+                sprintf('%scss/tom-select.default%s.css', $tom_select, $min),
+                ver: self::TOM_SELECT_VERSION
             );
         }
 
-        if (!wp_script_is('select2', 'registered')) {
+        if (!wp_script_is(self::HANDLE_TOM_SELECT, 'registered')) {
             wp_register_script(
-                'select2',
-                sprintf('https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2%s.js', $min),
-                ['jquery'],
-                '4.0.13',
-                args: true
+                self::HANDLE_TOM_SELECT,
+                sprintf('%sjs/tom-select.complete%s.js', $tom_select, $min),
+                ver: self::TOM_SELECT_VERSION,
+                args: ['in_footer' => true]
             );
         }
 
-        wp_register_script(
-            self::HANDLE_UTILITY_FUNCTIONS,
-            sprintf('https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@3/assets/js/utilities/functions%s.js', $min),
-            args: ['in_footer' => true]
+        // The URLs are pinned to the installed version, so no `?ver=`.
+        $assets = self::getAssetsUrl();
+        wp_register_script_module(
+            self::MODULE_UTILITY_FUNCTIONS,
+            sprintf('%sutilities/functions%s.js', $assets, $min),
+            version: null
         );
-        wp_register_script(
-            self::HANDLE,
-            sprintf('https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@3/assets/js/%s%s.js', self::HANDLE, $min),
-            (array)apply_filters(self::TAG_FILTER_SCRIPT_DEPENDENCIES, ['select2', self::HANDLE_UTILITY_FUNCTIONS]),
-            args: ['in_footer' => true]
+        wp_register_script_module(
+            self::MODULE,
+            sprintf('%s%s%s.js', $assets, self::HANDLE, $min),
+            [self::MODULE_UTILITY_FUNCTIONS],
+            null
         );
-        wp_enqueue_style('select2');
-        wp_enqueue_script(self::HANDLE);
-    }
 
-    /**
-     * Change the script `$tag` and use "module" for the type.
-     * @param string $tag The `<script>` tag for the enqueued script.
-     * @param string $handle The script's registered handle.
-     * @param string $src The script's source URL.
-     * @return string
-     */
-    protected function modifyScriptType(string $tag, string $handle, string $src): string
-    {
-        if ($handle !== self::HANDLE_UTILITY_FUNCTIONS) {
-            return $tag;
+        foreach ((array)apply_filters(self::TAG_FILTER_SCRIPT_DEPENDENCIES, [self::HANDLE_TOM_SELECT]) as $handle) {
+            if (!is_string($handle)) {
+                continue;
+            }
+
+            wp_enqueue_script($handle);
+            if (wp_style_is($handle, 'registered')) {
+                wp_enqueue_style($handle);
+            }
         }
 
-        return sprintf(
-            "<script type='module' src='%s' id='%s-js'></script>\n",
-            esc_url($src),
-            esc_attr($handle)
-        );
+        wp_enqueue_script_module(self::MODULE);
     }
 
     /**

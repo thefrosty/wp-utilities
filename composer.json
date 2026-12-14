@@ -25,6 +25,7 @@
   "prefer-stable": true,
   "require": {
     "php": ">=8.4",
+    "composer-runtime-api": "^2.0",
     "ext-json": "*",
     "ext-openssl": "*",
     "johnbillion/args": "^2.1",

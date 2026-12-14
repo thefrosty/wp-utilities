@@ -61,7 +61,7 @@ class RestrictManagePostsTest extends TestCase
         $property->setValue(null, null);
     }
 
-    public function testFilteredMetaHelpersAndScriptTag(): void
+    public function testFilteredMetaHelpers(): void
     {
         add_filter(RestrictManagePosts::TAG_FILTER_META_KEYS, static fn(): array => ['color' => []]);
         add_filter(RestrictManagePosts::TAG_FILTER_META_VALUES, static fn(): string => 'nope');
@@ -69,14 +69,6 @@ class RestrictManagePostsTest extends TestCase
         $this->assertSame(['color' => []], RestrictManagePosts::getFilteredMetaKeys('post'));
         $this->assertSame([], RestrictManagePosts::getFilteredMetaValues('post'));
 
-        $tag = (new ReflectionMethod(RestrictManagePosts::class, 'modifyScriptType'))
-            ->invoke($this->manager, '<script></script>', RestrictManagePosts::HANDLE_UTILITY_FUNCTIONS, 'https://example.com/functions.js');
-        $this->assertStringContainsString("type='module'", $tag);
-        $this->assertSame(
-            '<script></script>',
-            (new ReflectionMethod(RestrictManagePosts::class, 'modifyScriptType'))
-                ->invoke($this->manager, '<script></script>', 'other', 'https://example.com/other.js')
-        );
     }
 
     public function testManagePostsHtmlAndMetaQuery(): void
@@ -269,7 +261,7 @@ class RestrictManagePostsTest extends TestCase
         $this->manager->addHooks();
 
         $this->assertNotFalse(has_action('admin_enqueue_scripts'));
-        $this->assertNotFalse(has_filter('script_loader_tag'));
+        $this->assertFalse(has_filter('script_loader_tag'), 'Script modules need no script tag rewrite.');
         $this->assertNotFalse(has_action('restrict_manage_posts'));
         $this->assertNotFalse(has_action('pre_get_posts'));
     }
@@ -277,25 +269,69 @@ class RestrictManagePostsTest extends TestCase
     public function testEnqueueScriptsOnlyOnTheEditScreenWhenEnabled(): void
     {
         $enqueue = new ReflectionMethod(RestrictManagePosts::class, 'enqueueScripts');
-        wp_deregister_script(RestrictManagePosts::HANDLE);
+        wp_dequeue_script(RestrictManagePosts::HANDLE_TOM_SELECT);
 
         $enqueue->invoke($this->manager, 'index.php');
-        $this->assertFalse(wp_script_is(RestrictManagePosts::HANDLE, 'registered'));
+        $this->assertFalse(wp_script_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
 
         add_filter(RestrictManagePosts::TAG_FILTER_ENABLE_SCRIPTS, '__return_false');
         $enqueue->invoke($this->manager, 'edit.php');
         remove_all_filters(RestrictManagePosts::TAG_FILTER_ENABLE_SCRIPTS);
-        $this->assertFalse(wp_script_is(RestrictManagePosts::HANDLE, 'registered'));
+        $this->assertFalse(wp_script_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
 
         $enqueue->invoke($this->manager, 'edit.php');
-        $this->assertTrue(wp_style_is('select2', 'enqueued'));
-        $this->assertTrue(wp_script_is('select2', 'registered'));
-        $this->assertTrue(wp_script_is(RestrictManagePosts::HANDLE_UTILITY_FUNCTIONS, 'registered'));
-        $this->assertTrue(wp_script_is(RestrictManagePosts::HANDLE, 'enqueued'));
-        $this->assertSame(
-            ['select2', RestrictManagePosts::HANDLE_UTILITY_FUNCTIONS],
-            wp_scripts()->registered[RestrictManagePosts::HANDLE]->deps
+        $this->assertTrue(wp_script_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
+        $this->assertTrue(wp_style_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
+        $this->assertStringContainsString(
+            'tom-select@' . RestrictManagePosts::TOM_SELECT_VERSION . '/dist/js/tom-select.complete',
+            wp_scripts()->registered[RestrictManagePosts::HANDLE_TOM_SELECT]->src
         );
+
+        ob_start();
+        wp_script_modules()->print_import_map();
+        wp_script_modules()->print_enqueued_script_modules();
+        // The import map is JSON, which may escape slashes.
+        $modules = str_replace('\\/', '/', (string)ob_get_clean());
+        $assets = RestrictManagePosts::getAssetsUrl();
+        $this->assertStringContainsString($assets . RestrictManagePosts::HANDLE, $modules);
+        $this->assertStringContainsString(RestrictManagePosts::MODULE, $modules);
+        // The functions module is in the import map, for `import { isNumeric } from '…/functions'`.
+        $this->assertStringContainsString('"' . RestrictManagePosts::MODULE_UTILITY_FUNCTIONS . '"', $modules);
+        $this->assertStringContainsString($assets . 'utilities/functions', $modules);
+    }
+
+    public function testScriptDependenciesFilter(): void
+    {
+        $enqueue = new ReflectionMethod(RestrictManagePosts::class, 'enqueueScripts');
+        wp_dequeue_script(RestrictManagePosts::HANDLE_TOM_SELECT);
+        wp_dequeue_style(RestrictManagePosts::HANDLE_TOM_SELECT);
+
+        // No Tom Select: the filters stay plain selects.
+        add_filter(RestrictManagePosts::TAG_FILTER_SCRIPT_DEPENDENCIES, '__return_empty_array');
+        $enqueue->invoke($this->manager, 'edit.php');
+        remove_all_filters(RestrictManagePosts::TAG_FILTER_SCRIPT_DEPENDENCIES);
+
+        $this->assertFalse(wp_script_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
+        $this->assertFalse(wp_style_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
+    }
+
+    public function testAssetsVersionAndUrl(): void
+    {
+        $version = RestrictManagePosts::getAssetsVersion();
+        $this->assertMatchesRegularExpression('/^(\d+\.\d+\.\d+|[0-9a-f]{7,40}|4)$/', $version);
+        $this->assertSame(
+            sprintf(RestrictManagePosts::ASSETS_CDN_URL, $version),
+            RestrictManagePosts::getAssetsUrl()
+        );
+
+        add_filter(RestrictManagePosts::TAG_FILTER_ASSETS_URL, static fn(): string => 'https://example.com/js');
+        $this->assertSame('https://example.com/js/', RestrictManagePosts::getAssetsUrl());
+        remove_all_filters(RestrictManagePosts::TAG_FILTER_ASSETS_URL);
+
+        // Anything but a non-empty string falls back to the CDN.
+        add_filter(RestrictManagePosts::TAG_FILTER_ASSETS_URL, '__return_false');
+        $this->assertSame(sprintf(RestrictManagePosts::ASSETS_CDN_URL, $version), RestrictManagePosts::getAssetsUrl());
+        remove_all_filters(RestrictManagePosts::TAG_FILTER_ASSETS_URL);
     }
 
     public function testMetaQueryIsSkippedOutsideTheEditScreen(): void

@@ -32,7 +32,7 @@ trait ColumnsTrait
     {
         printf(
             '<a href="%1$s" title="%2$s">%3$s</a> |
-<a href="javascript:;" data-select2-ajax="true" data-meta_key="%4$s" data-meta_value="%5$s">
+<a href="#" data-select2-ajax="true" data-meta_key="%4$s" data-meta_value="%5$s">
 <span title="%7$s">%6$s</span></a>',
             esc_url(get_edit_post_link($post_id)),
             sprintf(
