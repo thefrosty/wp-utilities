@@ -71,24 +71,13 @@
     }
   },
   "scripts": {
-    "install-codestandards": [
-      "Dealerdirect\\Composer\\Plugin\\Installers\\PHPCodeSniffer\\Plugin::run"
-    ],
-    "phpcs": [
-      "bash ./vendor/bin/phpcs.sh --standard=phpcs-ruleset.xml"
-    ],
-    "phpcs:fix": [
-      "bash ./vendor/bin/phpcbf.sh --standard=phpcs-ruleset.xml"
-    ],
-    "phpstan": [
-      "bash ./vendor/bin/phpstan.sh"
-    ],
-    "phpunit": [
-      "./vendor/bin/phpunit --colors --coverage-html ./tests/results && php ./tests/clover-results.php ./tests/clover.xml 90"
-    ],
-    "psalm": [
-      "bash ./vendor/bin/psalm.sh"
-    ],
+    "install-codestandards": "Dealerdirect\\Composer\\Plugin\\Installers\\PHPCodeSniffer\\Plugin::run",
+    "phpcs": "bash ./vendor/bin/phpcs.sh --standard=phpcs-ruleset.xml",
+    "phpcs:all": "bash ./vendor/bin/phpcs src --standard=phpcs-ruleset.xml",
+    "phpcs:fix": "bash ./vendor/bin/phpcbf.sh --standard=phpcs-ruleset.xml",
+    "phpstan": "bash ./vendor/bin/phpstan.sh",
+    "phpunit": "./vendor/bin/phpunit --colors --coverage-html ./tests/results && php ./tests/clover-results.php ./tests/clover.xml 90",
+    "psalm": "bash ./vendor/bin/psalm.sh",
     "tests": [
       "@phpcs",
       "@phpunit"
