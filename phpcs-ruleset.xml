@@ -20,8 +20,8 @@
     <!-- Check for cross-version support for PHP 8.4 and higher. -->
     <config name="testVersion" value="8.4-"/>
 
-    <!-- Shared standard from thefrosty/wp-utilities-dev (TheFrosty/ruleset.xml). -->
-    <rule ref="TheFrosty"/>
+    <!-- Shared standard from thefrosty/wp-utilities-dev (TheFrostyCodingStandard/ruleset.xml). -->
+    <rule ref="TheFrostyCodingStandard"/>
 
     <rule ref="WordPress.WP.I18n">
         <properties>
