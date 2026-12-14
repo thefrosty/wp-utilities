@@ -4,32 +4,27 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\Api\ValidationRules;
 
-use BlakvGhost\PHPValidator\Contracts\Rule;
-use function is_callable;
-use function sprintf;
+use Respect\Validation\Rules\AbstractWrapper;
+use Respect\Validation\Rules\CallableType;
 
 /**
- * Class CallableRule
- * @package TheFrosty\WpUtilities\Api\Rules
+ * Class IsCallable
+ * Respect\Validation rule: the value is callable. Wraps `CallableType` (final), so failures use its messages.
+ * @package TheFrosty\WpUtilities\Api\ValidationRules
  */
-class IsCallable implements Rule
+class IsCallable extends AbstractWrapper
 {
 
-    protected string $field;
+    use LegacyRuleTrait;
 
+    protected const string LEGACY_MESSAGE = 'The %s field must be callable.';
+
+    /**
+     * IsCallable constructor.
+     * @param array $parameters Unused, kept for backwards compatibility.
+     */
     public function __construct(protected array $parameters = [])
     {
-    }
-
-    public function passes(string $field, mixed $value, array $data): bool
-    {
-        $this->field = $field;
-
-        return is_callable($value);
-    }
-
-    public function message(): string
-    {
-        return sprintf('The %s field must be callable.', $this->field);
+        parent::__construct(new CallableType());
     }
 }
