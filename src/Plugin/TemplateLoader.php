@@ -187,6 +187,16 @@ class TemplateLoader implements TemplateLoaderInterface
     }
 
     /**
+     * Does the template name try to escape the template paths?
+     * @param string $template_name
+     * @return bool
+     */
+    private static function isTraversal(string $template_name): bool
+    {
+        return str_contains($template_name, "\0") || preg_match('#(^|[\\\\/])\.\.([\\\\/]|$)#', $template_name) === 1;
+    }
+
+    /**
      * Retrieve the name of the highest priority template file that exists.
      * @param array $template_names Template file(s) to search for, in order.
      * @return string
@@ -269,15 +279,5 @@ class TemplateLoader implements TemplateLoaderInterface
         $values = array_values($names);
 
         return array_shift($values);
-    }
-
-    /**
-     * Does the template name try to escape the template paths?
-     * @param string $template_name
-     * @return bool
-     */
-    private static function isTraversal(string $template_name): bool
-    {
-        return str_contains($template_name, "\0") || preg_match('#(^|[\\\\/])\.\.([\\\\/]|$)#', $template_name) === 1;
     }
 }

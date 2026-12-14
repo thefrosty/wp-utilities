@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\WpAdmin\Users\Fields;
 
-use TheFrosty\WpUtilities\WpAdmin\Users\Profile;
 use TheFrosty\WpUtilities\Plugin\HooksTrait;
 use TheFrosty\WpUtilities\Plugin\WpHooksInterface;
+use TheFrosty\WpUtilities\WpAdmin\Users\Profile;
 use function get_user_meta;
 
 /**
@@ -19,14 +19,6 @@ abstract class UserMetaFieldRegistrar implements WpHooksInterface
     use HooksTrait;
 
     /**
-     * Add class hooks.
-     */
-    public function addHooks(): void
-    {
-        $this->addFilter(Profile::HOOK_NAME_REGISTER_USER_META_FIELDS, [$this, 'registerUserMetaFields']);
-    }
-
-    /**
      * Get the user meta value.
      * @param int $user_id
      * @param string $key
@@ -35,6 +27,14 @@ abstract class UserMetaFieldRegistrar implements WpHooksInterface
     public static function getUserMeta(int $user_id, string $key): mixed
     {
         return get_user_meta($user_id, $key, true);
+    }
+
+    /**
+     * Add class hooks.
+     */
+    public function addHooks(): void
+    {
+        $this->addFilter(Profile::HOOK_NAME_REGISTER_USER_META_FIELDS, [$this, 'registerUserMetaFields']);
     }
 
     /**

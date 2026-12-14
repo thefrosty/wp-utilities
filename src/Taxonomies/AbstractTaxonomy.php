@@ -75,6 +75,16 @@ abstract class AbstractTaxonomy
     }
 
     /**
+     * Register the taxonomy with WordPress now, for each of the `POST_TYPE` object types.
+     * @internal Called by `registerTaxonomy()`; public only so it can be hooked.
+     * @return void
+     */
+    public function registerTaxonomyNow(): void
+    {
+        register_taxonomy((string)static::TAXONOMY_TYPE, $this->getObjectTypes(), $this->getRegistrationArgs());
+    }
+
+    /**
      * Register the taxonomy with WordPress on `init` priority 9, so it exists before post types register at 10
      * (immediately when `init` is running or has already fired).
      * @return void
@@ -88,16 +98,6 @@ abstract class AbstractTaxonomy
         }
 
         add_action('init', [$this, 'registerTaxonomyNow'], 9, 0);
-    }
-
-    /**
-     * Register the taxonomy with WordPress now, for each of the `POST_TYPE` object types.
-     * @internal Called by `registerTaxonomy()`; public only so it can be hooked.
-     * @return void
-     */
-    public function registerTaxonomyNow(): void
-    {
-        register_taxonomy((string)static::TAXONOMY_TYPE, $this->getObjectTypes(), $this->getRegistrationArgs());
     }
 
     /**

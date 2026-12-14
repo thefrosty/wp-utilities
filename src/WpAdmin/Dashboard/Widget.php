@@ -72,20 +72,39 @@ class Widget extends BaseModel implements ValidatorInterface
     }
 
     /**
-     * Report invalid args with `_doing_it_wrong()`.
-     * @param array $fields
+     * Get the feed URL.
+     * @return string
      */
-    private static function reportInvalidArgs(array $fields): void
+    public function getFeedUrl(): string
     {
-        // The type is matched case-insensitively (see setType()).
-        if (is_string($fields[self::TYPE] ?? null)) {
-            $fields[self::TYPE] = strtolower($fields[self::TYPE]);
-        }
+        return $this->feed_url;
+    }
 
-        $errors = self::getValidationErrors($fields);
-        if ($errors !== []) {
-            _doing_it_wrong(__METHOD__, esc_html(implode('; ', $errors)), '4.6.0');
-        }
+    /**
+     * Get the request type.
+     * @return string
+     */
+    public function getType(): string
+    {
+        return $this->type;
+    }
+
+    /**
+     * Get the widget ID.
+     * @return string
+     */
+    public function getWidgetId(): string
+    {
+        return $this->widget_id;
+    }
+
+    /**
+     * Get the widget name.
+     * @return string
+     */
+    public function getWidgetName(): string
+    {
+        return $this->widget_name;
     }
 
     /**
@@ -98,30 +117,12 @@ class Widget extends BaseModel implements ValidatorInterface
     }
 
     /**
-     * Get the feed URL.
-     * @return string
-     */
-    public function getFeedUrl(): string
-    {
-        return $this->feed_url;
-    }
-
-    /**
      * Set the widget ID.
      * @param string $widget_id
      */
     protected function setWidgetId(string $widget_id): void
     {
         $this->widget_id = $widget_id;
-    }
-
-    /**
-     * Get the request type.
-     * @return string
-     */
-    public function getType(): string
-    {
-        return $this->type;
     }
 
     /**
@@ -139,15 +140,6 @@ class Widget extends BaseModel implements ValidatorInterface
     }
 
     /**
-     * Get the widget ID.
-     * @return string
-     */
-    public function getWidgetId(): string
-    {
-        return $this->widget_id;
-    }
-
-    /**
      * Set the widget name.
      * @param string $widget_name
      */
@@ -157,11 +149,19 @@ class Widget extends BaseModel implements ValidatorInterface
     }
 
     /**
-     * Get the widget name.
-     * @return string
+     * Report invalid args with `_doing_it_wrong()`.
+     * @param array $fields
      */
-    public function getWidgetName(): string
+    private static function reportInvalidArgs(array $fields): void
     {
-        return $this->widget_name;
+        // The type is matched case-insensitively (see setType()).
+        if (is_string($fields[self::TYPE] ?? null)) {
+            $fields[self::TYPE] = strtolower($fields[self::TYPE]);
+        }
+
+        $errors = self::getValidationErrors($fields);
+        if ($errors !== []) {
+            _doing_it_wrong(__METHOD__, esc_html(implode('; ', $errors)), '4.6.0');
+        }
     }
 }

@@ -57,6 +57,16 @@ abstract class AbstractPostType extends AbstractHookProvider
     }
 
     /**
+     * Register the post type with WordPress now.
+     * @internal Called by `registerPostType()`; public only so it can be hooked.
+     * @return void
+     */
+    public function registerPostTypeNow(): void
+    {
+        register_post_type((string)static::POST_TYPE, $this->getRegistrationArgs());
+    }
+
+    /**
      * Register the post type with WordPress on `init` (immediately when `init` is running or has already fired).
      * @return void
      */
@@ -69,16 +79,6 @@ abstract class AbstractPostType extends AbstractHookProvider
         }
 
         add_action('init', [$this, 'registerPostTypeNow'], 10, 0);
-    }
-
-    /**
-     * Register the post type with WordPress now.
-     * @internal Called by `registerPostType()`; public only so it can be hooked.
-     * @return void
-     */
-    public function registerPostTypeNow(): void
-    {
-        register_post_type((string)static::POST_TYPE, $this->getRegistrationArgs());
     }
 
     /**

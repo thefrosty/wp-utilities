@@ -14,13 +14,13 @@ use TheFrosty\WpUtilities\PostMeta\PostMetaManager;
 abstract class AbstractField extends BaseModel implements Field, Render
 {
 
+    public PostMetaManager $manager;
+
     protected string $id;
 
     protected string $label;
 
     protected string $object_type;
-
-    public PostMetaManager $manager;
 
     public function getId(): string
     {

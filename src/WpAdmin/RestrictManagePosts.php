@@ -69,16 +69,6 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
     private const string ASSETS_VERSION_FALLBACK = '4';
 
     /**
-     * Add class hooks.
-     */
-    public function addHooks(): void
-    {
-        $this->addAction('admin_enqueue_scripts', [$this, 'enqueueScripts'], 19);
-        $this->addAction('restrict_manage_posts', [$this, 'addManagePostsHtml']);
-        $this->addAction('pre_get_posts', [$this, 'preGetPostsFilterMetaQuery']);
-    }
-
-    /**
      * Get the applied filters for meta tag keys.
      * @param string $post_type
      * @return array
@@ -163,6 +153,16 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
         $url = apply_filters(self::TAG_FILTER_ASSETS_URL, $default);
 
         return trailingslashit(is_string($url) && $url !== '' ? $url : $default);
+    }
+
+    /**
+     * Add class hooks.
+     */
+    public function addHooks(): void
+    {
+        $this->addAction('admin_enqueue_scripts', [$this, 'enqueueScripts'], 19);
+        $this->addAction('restrict_manage_posts', [$this, 'addManagePostsHtml']);
+        $this->addAction('pre_get_posts', [$this, 'preGetPostsFilterMetaQuery']);
     }
 
     /**
