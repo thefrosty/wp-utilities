@@ -452,6 +452,6 @@ abstract class AbstractPlugin implements PluginInterface
      */
     private function classImplementsWpHooks(string $wp_hook): bool
     {
-        return new IsInstanceOf([WpHooksInterface::class])->validate($wp_hook);
+        return new IsInstanceOf([WpHooksInterface::class])->isValid($wp_hook);
     }
 }

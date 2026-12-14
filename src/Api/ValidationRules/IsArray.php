@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\Api\ValidationRules;
 
-use Respect\Validation\Rules\AbstractWrapper;
 use Respect\Validation\Rules\ArrayType;
+use Respect\Validation\Rules\Core\Wrapper;
 
 /**
  * Class IsArray
- * Respect\Validation rule: the value is an array. Wraps `ArrayType` (final), so failures use its messages.
+ * Respect\Validation rule: the value is an array.
+ * Wraps `ArrayType` (final) with `Core\Wrapper`, so failures use its messages.
  * @package TheFrosty\WpUtilities\Api\ValidationRules
  */
-class IsArray extends AbstractWrapper
+class IsArray extends Wrapper
 {
 
     use LegacyRuleTrait;

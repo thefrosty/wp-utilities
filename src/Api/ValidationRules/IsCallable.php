@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\Api\ValidationRules;
 
-use Respect\Validation\Rules\AbstractWrapper;
 use Respect\Validation\Rules\CallableType;
+use Respect\Validation\Rules\Core\Wrapper;
 
 /**
  * Class IsCallable
- * Respect\Validation rule: the value is callable. Wraps `CallableType` (final), so failures use its messages.
+ * Respect\Validation rule: the value is callable.
+ * Wraps `CallableType` (final) with `Core\Wrapper`, so failures use its messages.
  * @package TheFrosty\WpUtilities\Api\ValidationRules
  */
-class IsCallable extends AbstractWrapper
+class IsCallable extends Wrapper
 {
 
     use LegacyRuleTrait;

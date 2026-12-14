@@ -52,14 +52,14 @@ class IsInstanceOfTest extends TestCase
     {
         $rule = new IsInstanceOf([self::class, stdClass::class]);
 
-        $this->assertTrue($rule->validate(new stdClass()));
-        $this->assertTrue($rule->validate(new IsInstanceOfChild()));
-        $this->assertTrue($rule->validate(IsInstanceOfChild::class));
-        $this->assertFalse($rule->validate(42));
-        $this->assertFalse($rule->validate(null));
-        $this->assertFalse($rule->validate('NotAClass'));
+        $this->assertTrue($rule->isValid(new stdClass()));
+        $this->assertTrue($rule->isValid(new IsInstanceOfChild()));
+        $this->assertTrue($rule->isValid(IsInstanceOfChild::class));
+        $this->assertFalse($rule->isValid(42));
+        $this->assertFalse($rule->isValid(null));
+        $this->assertFalse($rule->isValid('NotAClass'));
         // Non-string class parameters are ignored.
-        $this->assertFalse(new IsInstanceOf([42, null])->validate(new stdClass()));
+        $this->assertFalse(new IsInstanceOf([42, null])->isValid(new stdClass()));
     }
 
     public function testFailureMessageNamesTheExpectedClasses(): void
