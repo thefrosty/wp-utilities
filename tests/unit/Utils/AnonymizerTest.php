@@ -88,7 +88,7 @@ class AnonymizerTest extends TestCase
 
     protected function tearDown(): void
     {
-        delete_option(Anonymizer::OPTION_UUID);
+        delete_option($this->anonymizer::OPTION_UUID);
         parent::tearDown();
     }
 
@@ -141,17 +141,17 @@ class AnonymizerTest extends TestCase
 
     public function testUuid(): void
     {
-        $this->assertFalse(get_option(Anonymizer::OPTION_UUID));
+        $this->assertFalse(get_option($this->anonymizer::OPTION_UUID));
         $id = $this->anonymizer->uuid();
         $this->assertTrue(wp_is_uuid($id, self::UUID_VERSION));
-        $this->assertSame($id, get_site_option(Anonymizer::OPTION_UUID));
+        $this->assertSame($id, get_site_option($this->anonymizer::OPTION_UUID));
         // The stored ID is reused.
         $this->assertSame($id, $this->anonymizer->uuid());
     }
 
     public function testUuidKeepsAnIdStoredByAnEarlierVersion(): void
     {
-        update_option(Anonymizer::OPTION_UUID, self::LEGACY_ID, false);
+        update_option($this->anonymizer::OPTION_UUID, self::LEGACY_ID, false);
 
         $this->assertSame(self::LEGACY_ID, $this->anonymizer->uuid());
     }
