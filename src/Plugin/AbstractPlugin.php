@@ -418,9 +418,7 @@ abstract class AbstractPlugin implements PluginInterface
      */
     private function getWpHook(string $wp_hook, array $args = []): WpHooksInterface
     {
-        // `IsInstanceOf` returns false for a class that doesn't exist (class_implements() returned false there, and
-        // in_array() threw a TypeError on it).
-        if (!new IsInstanceOf([WpHooksInterface::class])->validate($wp_hook)) {
+        if (!$this->classImplementsWpHooks($wp_hook)) {
             throw new InvalidArgumentException(
                 sprintf('Expected a class implementing %s, but got %s', WpHooksInterface::class, $wp_hook)
             );
@@ -443,5 +441,17 @@ abstract class AbstractPlugin implements PluginInterface
                 $this->getInit()->initialize();
             }, $priority + 2);
         }, $tag);
+    }
+
+    /**
+     * Does the class implement the required `WpHooksInterface` class interface?
+     * `IsInstanceOf` returns false for a class that doesn't exist: class_implements() returned false there, and
+     * in_array() threw a TypeError on it.
+     * @param string $wp_hook
+     * @return bool
+     */
+    private function classImplementsWpHooks(string $wp_hook): bool
+    {
+        return new IsInstanceOf([WpHooksInterface::class])->validate($wp_hook);
     }
 }

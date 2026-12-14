@@ -307,14 +307,20 @@ class AbstractPluginTest extends TestCase
     /**
      * A class that doesn't exist used to warn in class_implements() and throw a TypeError in in_array().
      */
-    public function testGetWpHookRejectsAMissingClass(): void
+    public function testAMissingClassIsRejected(): void
     {
         $this->plugin->setInit(new Init());
+
+        // The conditional adders skip a class that isn't a WpHooksInterface.
+        $this->plugin->addIfCondition('MyPlugin\\NotAClass', true);
+        $this->assertEmpty($this->plugin->getInit()->getWpHooks());
+
+        // getWpHook() throws.
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(
             sprintf('Expected a class implementing %s, but got %s', WpHooksInterface::class, 'MyPlugin\\NotAClass')
         );
-        $this->plugin->addIfCondition('MyPlugin\\NotAClass', true);
+        $this->reflection->getMethod('getWpHook')->invoke($this->plugin, 'MyPlugin\\NotAClass');
     }
 
     /**
