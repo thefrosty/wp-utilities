@@ -23,6 +23,8 @@ use function untrailingslashit;
 class PageTemplates extends AbstractHookProvider
 {
 
+    private const string PREFIX = 'PageTemplates/';
+
     /**
      * Holds the template file and full path.
      * @var array|null $pageTemplates
@@ -34,8 +36,6 @@ class PageTemplates extends AbstractHookProvider
      * @var array|null $wpTemplates
      */
     private ?array $wpTemplates = null;
-
-    private const string PREFIX = 'PageTemplates/';
 
     /**
      * PageTemplates constructor.
