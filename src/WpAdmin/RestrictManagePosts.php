@@ -49,6 +49,26 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
     use HttpFoundationRequestTrait;
 
     /**
+     * The jsDelivr URL of this package's `assets/js/` directory, for a version (tag without the "v", or a commit).
+     */
+    public const string ASSETS_CDN_URL = 'https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@%s/assets/js/';
+
+    /**
+     * The package name, for its installed version.
+     */
+    public const string PACKAGE = 'thefrosty/wp-utilities';
+
+    /**
+     * The jsDelivr URL of Tom Select's `dist/` directory, for a version.
+     */
+    public const string TOM_SELECT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tom-select@%s/dist/';
+
+    /**
+     * The asset version used when the installed version can't be read: the latest 4.x.
+     */
+    private const string ASSETS_VERSION_FALLBACK = '4';
+
+    /**
      * Add class hooks.
      */
     public function addHooks(): void
@@ -100,26 +120,6 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
 
         return $keys;
     }
-
-    /**
-     * The package name, for its installed version.
-     */
-    public const string PACKAGE = 'thefrosty/wp-utilities';
-
-    /**
-     * The jsDelivr URL of this package's `assets/js/` directory, for a version (tag without the "v", or a commit).
-     */
-    public const string ASSETS_CDN_URL = 'https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@%s/assets/js/';
-
-    /**
-     * The jsDelivr URL of Tom Select's `dist/` directory, for a version.
-     */
-    public const string TOM_SELECT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tom-select@%s/dist/';
-
-    /**
-     * The asset version used when the installed version can't be read: the latest 4.x.
-     */
-    private const string ASSETS_VERSION_FALLBACK = '4';
 
     /**
      * The installed version of this package, for its asset URLs (see `resolveAssetsVersion()`).
