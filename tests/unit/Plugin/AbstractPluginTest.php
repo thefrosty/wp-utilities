@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use ReflectionObject;
+use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
 use TheFrosty\WpUtilities\Plugin\AbstractPlugin;
 use TheFrosty\WpUtilities\Plugin\Init;
 use TheFrosty\WpUtilities\Plugin\Plugin;
@@ -17,6 +18,7 @@ use TheFrosty\WpUtilities\Plugin\WpHooksInterface;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use function do_action;
 use function get_class;
+use function sprintf;
 
 /**
  * Class AbstractPluginTest
@@ -24,6 +26,7 @@ use function get_class;
  */
 #[CoversClass(AbstractPlugin::class)]
 #[UsesClass(Init::class)]
+#[UsesClass(IsInstanceOf::class)]
 #[UsesClass(TemplateLoader::class)]
 class AbstractPluginTest extends TestCase
 {
@@ -300,6 +303,20 @@ class AbstractPluginTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $getWpHook->invoke($this->plugin, $class::class);
     }
+
+    /**
+     * A class that doesn't exist used to warn in class_implements() and throw a TypeError in in_array().
+     */
+    public function testGetWpHookRejectsAMissingClass(): void
+    {
+        $this->plugin->setInit(new Init());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            sprintf('Expected a class implementing %s, but got %s', WpHooksInterface::class, 'MyPlugin\\NotAClass')
+        );
+        $this->plugin->addIfCondition('MyPlugin\\NotAClass', true);
+    }
+
     /**
      * Test getTemplateLoader() & setTemplateLoader().
      */
