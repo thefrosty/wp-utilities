@@ -32,6 +32,7 @@ trait PaginationTrait
          * For more options and info view the docs for paginate_links()
          * http://codex.wordpress.org/Function_Reference/paginate_links
          */
+        // phpcs:ignore SlevomatCodingStandard.Variables.UnusedVariable.UnusedVariable -- Read by the included template.
         $paginate_links = paginate_links([
             'base' => str_replace((string)PHP_INT_MAX, '%#%', get_pagenum_link(PHP_INT_MAX)),
             'current' => max(1, get_query_var('paged')),

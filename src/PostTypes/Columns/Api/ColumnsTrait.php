@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\PostTypes\Columns\Api;
+
 use function esc_attr;
 use function esc_attr__;
 use function esc_attr_x;

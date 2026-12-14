@@ -26,7 +26,6 @@ class DashboardWidget implements WpHooksInterface
     public const string HOOK_NAME_ALLOWED_S = Plugin::TAG . '/%s/dashboard_allowed';
     public const string HOOK_NAME_RENDER = Plugin::TAG . '/render/dashboard_widget';
 
-
     /** @var Widget $widget */
     private Widget $widget;
 
