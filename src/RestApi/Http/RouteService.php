@@ -66,9 +66,6 @@ abstract class RouteService implements RestRouteInterface, WpHooksInterface
         return is_user_logged_in();
     }
 
-    /**
-     * {@inheritdoc}
-     */
     abstract public function initializeRoute(WP_REST_Server $server): void;
 
     /**

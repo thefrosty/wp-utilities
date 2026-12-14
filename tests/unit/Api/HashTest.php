@@ -199,6 +199,18 @@ class HashTest extends TestCase
         $this->assertSame('legacy data', $this->hash->decrypt($legacy));
     }
 
+    public function testLegacyKeyedValueWithInvalidBase64ReturnsFalse(): void
+    {
+        $this->assertFalse($this->hash->decrypt('not*base64!', 'aSecureKey|'));
+    }
+
+    public function testLegacyDefaultKeyValueWithInvalidBase64Throws(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The data is invalid.');
+        $this->hash->decrypt('not*base64!::also*not!');
+    }
+
     /**
      * The Illuminate Encrypter is only built when it's enabled: its constructor throws for a key that isn't exactly
      * 32 bytes, which broke encrypt()/decrypt() whenever illuminate/encryption was installed.

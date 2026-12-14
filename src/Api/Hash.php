@@ -92,8 +92,8 @@ trait Hash
                 throw new RuntimeException('Could not decrypt the data.');
             }
 
-            $iv = base64_decode($parts[0]);
-            $ciphertext = base64_decode($parts[1]);
+            $iv = base64_decode($parts[0], true);
+            $ciphertext = base64_decode($parts[1], true);
             if ($iv === false || $ciphertext === false) {
                 throw new RuntimeException('The data is invalid.');
             }
@@ -110,7 +110,12 @@ trait Hash
         $key = $this->getHashedKey($encryption_key);
         $vector = substr($this->getHashedKey(sprintf('%s_iv', $encryption_key)), 0, 16);
 
-        return openssl_decrypt(base64_decode($data), self::getCipher(), $key, 0, $vector);
+        $ciphertext = base64_decode($data, true);
+        if ($ciphertext === false) {
+            return false;
+        }
+
+        return openssl_decrypt($ciphertext, self::getCipher(), $key, 0, $vector);
     }
 
     /**

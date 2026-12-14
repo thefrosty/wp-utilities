@@ -57,7 +57,7 @@ trait SimplePie
          * @param array|SimplePieSimplePie $pie
          * @return array|null $get_items
          */
-        $get_items = (static fn($pie) => ($pie instanceof SimplePieSimplePie) ? $pie->get_items(
+        $get_items = (static fn($pie) => $pie instanceof SimplePieSimplePie ? $pie->get_items(
             0,
             $pie->get_item_quantity($max)
         ) : []);
