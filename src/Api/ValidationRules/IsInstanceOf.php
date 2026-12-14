@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\Api\ValidationRules;
 
-use Respect\Validation\Rules\AbstractRule;
+use Respect\Validation\Rules\Core\Simple;
 use function array_filter;
 use function array_values;
 use function implode;
@@ -18,7 +18,7 @@ use function is_string;
  * classes. Respect's own `Instance` rule only accepts objects. Failures use `IsInstanceOfException`.
  * @package TheFrosty\WpUtilities\Api\ValidationRules
  */
-class IsInstanceOf extends AbstractRule
+class IsInstanceOf extends Simple
 {
 
     use LegacyRuleTrait;
@@ -46,7 +46,7 @@ class IsInstanceOf extends AbstractRule
      * @param mixed $input
      * @return bool
      */
-    public function validate($input): bool
+    public function isValid(mixed $input): bool
     {
         if (!is_object($input) && !is_string($input)) {
             return false;
