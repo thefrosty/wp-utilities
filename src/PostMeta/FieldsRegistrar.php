@@ -4,26 +4,25 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\PostMeta;
 
-use Respect\Validation\Exceptions\NestedValidationException;
-use Respect\Validation\Exceptions\ValidationException as RespectValidationException;
 use Respect\Validation\Rules;
 use Respect\Validation\Validatable;
+use TheFrosty\WpUtilities\Api\Validation\ValidatorInterface;
+use TheFrosty\WpUtilities\Api\Validation\ValidatorTrait;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsArray;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsCallable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
-use TheFrosty\WpUtilities\Exceptions\ValidationException;
 use TheFrosty\WpUtilities\PostMeta\Fields\AbstractField;
 use TheFrosty\WpUtilities\PostMeta\Fields\Text;
-use function array_walk_recursive;
-use function implode;
 use function register_post_meta;
 
 /**
  * Class FieldManager
  * @package TheFrosty\WpUtilities\PostMeta
  */
-class FieldsRegistrar
+class FieldsRegistrar implements ValidatorInterface
 {
+
+    use ValidatorTrait;
 
     /**
      * The meta types register_meta() supports.
@@ -41,7 +40,7 @@ class FieldsRegistrar
      * @type string $type The type of data associated with this meta key.
      * @param string $object_type Type of object metadata is for. Accepts 'blog', 'post', 'comment', 'term',
      *  'user', or any other object type with an associated meta table.
-     * @throws ValidationException
+     * @throws \TheFrosty\WpUtilities\Exceptions\ValidationException
      */
     public static function add(array $args, string $type, string $object_type = 'post'): void
     {
@@ -99,38 +98,18 @@ class FieldsRegistrar
     /**
      * Validate the field args.
      * @param array $args See {@see register_meta()} for a list of supported arguments.
-     * @throws ValidationException
+     * @throws \TheFrosty\WpUtilities\Exceptions\ValidationException
      */
     protected static function validate(array $args): void
     {
-        try {
-            self::getValidator()->assert($args);
-        } catch (RespectValidationException $exception) {
-            $messages = [];
-            if ($exception instanceof NestedValidationException) {
-                // getMessages() is keyed by rule and nested by rule groups.
-                $nested = $exception->getMessages();
-                array_walk_recursive(
-                    $nested,
-                    static function (mixed $message) use (&$messages): void {
-                        $messages[] = (string)$message;
-                    }
-                );
-            }
-
-            throw new ValidationException(
-                implode("\n", $messages !== [] ? $messages : [$exception->getMessage()]),
-                0,
-                $exception
-            );
-        }
+        self::assertValid($args);
     }
 
     /**
      * The rules for the field args.
      * @return Validatable
      */
-    protected static function getValidator(): Validatable
+    public static function getValidator(): Validatable
     {
         return new Rules\AllOf(
             new Rules\Key('description', new Rules\StringType(), false),

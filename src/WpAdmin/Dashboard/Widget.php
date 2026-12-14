@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\WpAdmin\Dashboard;
 
-use Respect\Validation\Exceptions\NestedValidationException;
-use Respect\Validation\Exceptions\ValidationException;
 use Respect\Validation\Rules;
 use Respect\Validation\Validatable;
+use TheFrosty\WpUtilities\Api\Validation\ValidatorInterface;
+use TheFrosty\WpUtilities\Api\Validation\ValidatorTrait;
 use TheFrosty\WpUtilities\Models\BaseModel;
 use function _doing_it_wrong;
-use function array_walk_recursive;
 use function esc_html;
 use function implode;
 use function in_array;
@@ -21,8 +20,10 @@ use function strtolower;
  * Class Widget
  * @package TheFrosty\WpUtilities\WpAdmin\Dashboard
  */
-class Widget extends BaseModel
+class Widget extends BaseModel implements ValidatorInterface
 {
+
+    use ValidatorTrait;
 
     public const string FEED_URL = 'feed_url';
     public const string TYPE = 'type';
@@ -81,22 +82,9 @@ class Widget extends BaseModel
             $fields[self::TYPE] = strtolower($fields[self::TYPE]);
         }
 
-        try {
-            self::getValidator()->assert($fields);
-        } catch (ValidationException $exception) {
-            $messages = [];
-            if ($exception instanceof NestedValidationException) {
-                $nested = $exception->getMessages();
-                array_walk_recursive($nested, static function (mixed $message) use (&$messages): void {
-                    $messages[] = (string)$message;
-                });
-            }
-
-            _doing_it_wrong(
-                __METHOD__,
-                esc_html(implode('; ', $messages !== [] ? $messages : [$exception->getMessage()])),
-                '4.6.0'
-            );
+        $errors = self::getValidationErrors($fields);
+        if ($errors !== []) {
+            _doing_it_wrong(__METHOD__, esc_html(implode('; ', $errors)), '4.6.0');
         }
     }
 

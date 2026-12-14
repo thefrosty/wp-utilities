@@ -6,7 +6,9 @@ namespace TheFrosty\WpUtilities\Tests\PostMeta;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\UsesTrait;
 use PHPUnit\Framework\Attributes\UsesClass;
+use TheFrosty\WpUtilities\Api\Validation\ValidatorTrait;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsArray;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsCallable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
@@ -26,6 +28,7 @@ use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 #[UsesClass(IsInstanceOf::class)]
 #[UsesClass(IsInstanceOfException::class)]
 #[UsesClass(Text::class)]
+#[UsesTrait(ValidatorTrait::class)]
 #[Group('post-meta')]
 class FieldsRegistrarTest extends TestCase
 {

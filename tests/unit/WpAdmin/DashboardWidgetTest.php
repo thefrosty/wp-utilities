@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\Attributes\UsesTrait;
+use TheFrosty\WpUtilities\Api\Validation\ValidatorTrait;
 use TheFrosty\WpUtilities\Api\Hash;
 use TheFrosty\WpUtilities\Api\TransientsTrait;
 use TheFrosty\WpUtilities\Api\WpCacheTrait;
@@ -34,6 +35,7 @@ use WP_Http;
 #[UsesTrait(TransientsTrait::class)]
 #[UsesTrait(WpCacheTrait::class)]
 #[UsesTrait(WpRemote::class)]
+#[UsesTrait(ValidatorTrait::class)]
 #[Group('wp-admin')]
 class DashboardWidgetTest extends TestCase
 {

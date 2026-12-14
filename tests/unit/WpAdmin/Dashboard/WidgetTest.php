@@ -6,6 +6,8 @@ namespace TheFrosty\WpUtilities\Tests\WpAdmin\Dashboard;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\UsesTrait;
+use TheFrosty\WpUtilities\Api\Validation\ValidatorTrait;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use TheFrosty\WpUtilities\WpAdmin\Dashboard\Widget;
 
@@ -14,6 +16,7 @@ use TheFrosty\WpUtilities\WpAdmin\Dashboard\Widget;
  * @package TheFrosty\WpUtilities\Tests\WpAdmin\Dashboard
  */
 #[CoversClass(Widget::class)]
+#[UsesTrait(ValidatorTrait::class)]
 #[Group('wp-admin')]
 class WidgetTest extends TestCase
 {
