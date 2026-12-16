@@ -28,6 +28,7 @@ use function strlen;
 use function strtoupper;
 use function substr;
 use function trailingslashit;
+use function wp_add_inline_style;
 use function wp_enqueue_script;
 use function wp_enqueue_script_module;
 use function wp_enqueue_style;
@@ -62,6 +63,70 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
      * The jsDelivr URL of Tom Select's `dist/` directory, for a version.
      */
     public const string TOM_SELECT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tom-select@%s/dist/';
+
+    /**
+     * CSS added to Tom Select's style so the enhanced selects sit in the posts list's filter row like core's selects.
+     * Tom Select's wrapper is a block-level flex box (36px tall), while `.tablenav` selects float left at 32px with a
+     * 12.5rem max width, so without this each enhanced select drops to its own line. The script pins each wrapper's
+     * width to its select's.
+     */
+    public const string TOM_SELECT_INLINE_STYLE = <<<'CSS'
+.tablenav .actions .ts-wrapper {
+    float: left;
+    min-height: 0;
+    max-width: 12.5rem;
+    margin-right: 6px;
+}
+.tablenav .actions .ts-wrapper.single .ts-control {
+    --ts-pr-caret: 24px;
+    flex-wrap: nowrap;
+    align-items: center;
+    height: 32px;
+    min-height: 32px;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-inline-start: 8px;
+    overflow: hidden;
+    border-color: #8c8f94;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: none;
+    color: #2c3338;
+    font-size: 14px;
+    line-height: 2.14285714;
+}
+.tablenav .actions .ts-wrapper.single .ts-control:not(.rtl)::after {
+    right: 8px;
+}
+.tablenav .actions .ts-wrapper.single .ts-control.rtl::after {
+    left: 8px;
+}
+.tablenav .actions .ts-wrapper.single .ts-control > .item {
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.tablenav .actions .ts-wrapper.single .ts-control > input {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.tablenav .actions .ts-wrapper.single.focus .ts-control {
+    border-color: #2271b1;
+    box-shadow: 0 0 0 1px #2271b1;
+}
+.tablenav .actions .ts-wrapper .ts-dropdown {
+    width: max-content;
+    min-width: 100%;
+    max-width: 25rem;
+}
+@media screen and (max-width: 782px) {
+    .tablenav .actions .ts-wrapper.single .ts-control {
+        height: 40px;
+        min-height: 40px;
+    }
+}
+CSS;
 
     /**
      * The asset version used when the installed version can't be read: the latest 4.x.
@@ -221,6 +286,10 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
             if (wp_style_is($handle, 'registered')) {
                 wp_enqueue_style($handle);
             }
+        }
+
+        if (wp_style_is(self::HANDLE_TOM_SELECT, 'enqueued')) {
+            wp_add_inline_style(self::HANDLE_TOM_SELECT, self::TOM_SELECT_INLINE_STYLE);
         }
 
         wp_enqueue_script_module(self::MODULE);
