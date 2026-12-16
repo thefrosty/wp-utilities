@@ -282,6 +282,10 @@ class RestrictManagePostsTest extends TestCase
         $enqueue->invoke($this->manager, 'edit.php');
         $this->assertTrue(wp_script_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
         $this->assertTrue(wp_style_is(RestrictManagePosts::HANDLE_TOM_SELECT, 'enqueued'));
+        $this->assertContains(
+            RestrictManagePosts::TOM_SELECT_INLINE_STYLE,
+            (array)wp_styles()->get_data(RestrictManagePosts::HANDLE_TOM_SELECT, 'after')
+        );
         $this->assertStringContainsString(
             'tom-select@' . RestrictManagePosts::TOM_SELECT_VERSION . '/dist/js/tom-select.complete',
             wp_scripts()->registered[RestrictManagePosts::HANDLE_TOM_SELECT]->src

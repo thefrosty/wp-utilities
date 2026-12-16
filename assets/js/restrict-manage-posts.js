@@ -26,12 +26,19 @@ const setValue = (select, value) => {
 
 /**
  * Enhance a select with Tom Select, if it's loaded.
+ * The wrapper keeps the select's width, so it lines up like core's filters and doesn't grow when its search input shows
+ * (the layout CSS is `RestrictManagePosts::TOM_SELECT_INLINE_STYLE`).
  * @param {HTMLSelectElement} select
  */
 const enhance = (select) => {
-  if (typeof window.TomSelect === 'function' && !select.tomselect) {
-    // eslint-disable-next-line no-new
-    new window.TomSelect(select, { allowEmptyOption: true, maxOptions: null })
+  if (typeof window.TomSelect !== 'function' || select.tomselect) {
+    return
+  }
+
+  const width = select.offsetWidth
+  const tomSelect = new window.TomSelect(select, { allowEmptyOption: true, maxOptions: null })
+  if (width > 0) {
+    tomSelect.wrapper.style.width = `${width}px`
   }
 }
 
