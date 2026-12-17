@@ -94,3 +94,4 @@ See [Dependency injection container](./src/Plugin/README.md#dependency-injection
 - [Post types](./src/PostTypes/README.md) (`AbstractPostType`)
 - [Taxonomies](./src/Taxonomies/README.md) (`AbstractTaxonomy`)
 - [WP_Query models](./src/Models/WpQuery/README.md)
+- [Router](./src/Api/Router/README.md) (front-end routes with rewrite rules)
