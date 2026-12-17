@@ -30,6 +30,11 @@ class HotwireAssets extends AbstractHookProvider
     public const string MODULE = '@thefrosty/wp-utilities/hotwire';
 
     /**
+     * The `assets/js/` file of this package's module, without `.js`.
+     */
+    public const string MODULE_FILE = 'hotwire';
+
+    /**
      * Turbo's module id, for `import * as Turbo from '@hotwired/turbo'`.
      */
     public const string MODULE_TURBO = '@hotwired/turbo';
@@ -69,19 +74,9 @@ class HotwireAssets extends AbstractHookProvider
     public const string DATA_DRIVE = 'drive';
 
     /**
-     * The minified file suffix, dropped when `SCRIPT_DEBUG` is on.
-     */
-    private const string SUFFIX_MIN = '.min';
-
-    /**
      * WordPress' filter for a script module's data, for the module id.
      */
     private const string FILTER_MODULE_DATA = 'script_module_data_%s';
-
-    /**
-     * The `assets/js/` file of this package's module, for the minified suffix.
-     */
-    private const string MODULE_FILE = 'hotwire%s.js';
 
     /**
      * HotwireAssets constructor.
@@ -105,7 +100,8 @@ class HotwireAssets extends AbstractHookProvider
      */
     protected function enqueueScripts(): void
     {
-        $min = defined('SCRIPT_DEBUG') && SCRIPT_DEBUG ? '' : self::SUFFIX_MIN;
+        // Turbo and Stimulus always load from jsDelivr, so they're minified unless `SCRIPT_DEBUG` is on.
+        $min = defined('SCRIPT_DEBUG') && SCRIPT_DEBUG ? '' : Assets::SUFFIX_MIN;
 
         // The URLs are pinned to a version, so no `?ver=`.
         wp_register_script_module(
@@ -120,7 +116,7 @@ class HotwireAssets extends AbstractHookProvider
         );
         wp_register_script_module(
             self::MODULE,
-            Assets::getUrl() . sprintf(self::MODULE_FILE, $min),
+            Assets::getFileUrl(self::MODULE_FILE),
             [self::MODULE_TURBO],
             null
         );

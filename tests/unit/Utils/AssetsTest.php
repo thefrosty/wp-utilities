@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use TheFrosty\WpUtilities\Utils\Assets;
+use function defined;
 use function sprintf;
 
 /**
@@ -33,6 +34,27 @@ class AssetsTest extends TestCase
         $this->assertSame($commit, Assets::resolveVersion('dev-develop', $commit));
         $this->assertSame('4', Assets::resolveVersion('dev-develop', 'not-a-commit'));
         $this->assertSame('4', Assets::resolveVersion(null, null));
+    }
+
+    public function testFileUrlIsMinifiedOnlyFromJsDelivr(): void
+    {
+        $min = defined('SCRIPT_DEBUG') && SCRIPT_DEBUG ? '' : Assets::SUFFIX_MIN;
+        $cdn = sprintf(Assets::CDN_URL, Assets::getVersion());
+
+        $this->assertSame($min, Assets::getMinSuffix($cdn));
+        $this->assertSame($cdn . 'hotwire' . $min . '.js', Assets::getFileUrl('hotwire'));
+        $this->assertSame(
+            $cdn . 'utilities/functions' . $min . '.js',
+            Assets::getFileUrl('utilities/functions', $cdn)
+        );
+
+        // A local copy has no .min.js files.
+        $local = 'https://example.com/wp-content/plugins/my-plugin/vendor/thefrosty/wp-utilities/assets/js/';
+        $this->assertSame('', Assets::getMinSuffix($local));
+        $this->assertSame($local . 'hotwire.js', Assets::getFileUrl('hotwire', $local));
+
+        add_filter(Assets::TAG_FILTER_URL, static fn(): string => $local);
+        $this->assertSame($local . 'hotwire.js', Assets::getFileUrl('hotwire'));
     }
 
     public function testVersionAndUrl(): void

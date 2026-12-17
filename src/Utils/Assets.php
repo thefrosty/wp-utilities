@@ -7,9 +7,11 @@ namespace TheFrosty\WpUtilities\Utils;
 use Composer\InstalledVersions;
 use TheFrosty\WpUtilities\Plugin\Plugin;
 use function apply_filters;
+use function defined;
 use function is_string;
 use function preg_match;
 use function sprintf;
+use function str_starts_with;
 use function trailingslashit;
 
 /**
@@ -30,6 +32,16 @@ final class Assets
      * The package name, for its installed version.
      */
     public const string PACKAGE = 'thefrosty/wp-utilities';
+
+    /**
+     * The suffix of a minified file. jsDelivr minifies any `.js` file requested as `.min.js`.
+     */
+    public const string SUFFIX_MIN = '.min';
+
+    /**
+     * The extension of the script files.
+     */
+    public const string EXTENSION_JS = '.js';
 
     /**
      * Filters the `assets/js/` URL, e.g. to serve the files from the site instead of jsDelivr.
@@ -62,6 +74,34 @@ final class Assets
         $url = apply_filters(self::TAG_FILTER_URL, $default);
 
         return trailingslashit(is_string($url) && $url !== '' ? $url : $default);
+    }
+
+    /**
+     * The URL of a script in `assets/js/`, without its extension, e.g. `hotwire` → `…/hotwire.min.js`.
+     * The minified file is only used from jsDelivr (which minifies on request) with `SCRIPT_DEBUG` off: the package
+     * only ships unminified files, so a filtered URL, e.g. to the site's copy, gets `hotwire.js`.
+     * @param string $file The file's path in `assets/js/`, without `.js`, e.g. `utilities/functions`.
+     * @param string|null $baseUrl The `assets/js/` URL. Defaults to `getUrl()`.
+     * @return string
+     */
+    public static function getFileUrl(string $file, ?string $baseUrl = null): string
+    {
+        $baseUrl ??= self::getUrl();
+
+        return $baseUrl . $file . self::getMinSuffix($baseUrl) . self::EXTENSION_JS;
+    }
+
+    /**
+     * The suffix for a script at an `assets/js/` URL: `.min` for jsDelivr with `SCRIPT_DEBUG` off, else nothing.
+     * @param string $baseUrl The `assets/js/` URL.
+     * @return string
+     */
+    public static function getMinSuffix(string $baseUrl): string
+    {
+        $scriptDebug = defined('SCRIPT_DEBUG') && SCRIPT_DEBUG;
+        $cdn = str_starts_with($baseUrl, sprintf(self::CDN_URL, self::getVersion()));
+
+        return $cdn && !$scriptDebug ? self::SUFFIX_MIN : '';
     }
 
     /**

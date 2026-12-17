@@ -62,6 +62,11 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
     public const string PACKAGE = Assets::PACKAGE;
 
     /**
+     * The utility functions module's file in `assets/js/`, without `.js`.
+     */
+    public const string FILE_UTILITY_FUNCTIONS = 'utilities/functions';
+
+    /**
      * The jsDelivr URL of Tom Select's `dist/` directory, for a version.
      */
     public const string TOM_SELECT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tom-select@%s/dist/';
@@ -255,12 +260,12 @@ CSS;
         $assets = self::getAssetsUrl();
         wp_register_script_module(
             self::MODULE_UTILITY_FUNCTIONS,
-            sprintf('%sutilities/functions%s.js', $assets, $min),
+            Assets::getFileUrl(self::FILE_UTILITY_FUNCTIONS, $assets),
             version: null
         );
         wp_register_script_module(
             self::MODULE,
-            sprintf('%s%s%s.js', $assets, self::HANDLE, $min),
+            Assets::getFileUrl(self::HANDLE, $assets),
             [self::MODULE_UTILITY_FUNCTIONS],
             null
         );
