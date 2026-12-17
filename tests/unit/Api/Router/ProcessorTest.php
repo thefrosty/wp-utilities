@@ -27,6 +27,16 @@ class ProcessorTest extends TestCase
     public const string PERMALINK_STRUCTURE = '/%postname%/';
     public const string ROUTE_REDIRECT = 'my_plugin_redirect';
 
+    /**
+     * The hooks `Processor::addHooks()` adds, and their methods.
+     */
+    public const array HOOKS = [
+        'init' => 'registerRoutes',
+        'parse_request' => 'matchRequest',
+        'template_redirect' => 'doRouteHook',
+        'template_include' => 'includeRouteTemplate',
+    ];
+
     private Processor $processor;
     private Router $router;
     private string $permalinkStructure;
@@ -47,6 +57,11 @@ class ProcessorTest extends TestCase
     protected function tearDown(): void
     {
         global $wp_rewrite;
+        // Remove the processor's hooks, so later tests that fire them don't run it.
+        $remove = new ReflectionMethod(Processor::class, 'removeFilter');
+        foreach (self::HOOKS as $hook => $method) {
+            $remove->invoke($this->processor, $hook, [$this->processor, $method]);
+        }
         delete_option($this->processor->getHashOptionName());
         $wp_rewrite->set_permalink_structure($this->permalinkStructure);
         $wp_rewrite->flush_rules(false);
@@ -133,18 +148,25 @@ class ProcessorTest extends TestCase
 
     public function testATemplateRouteLoadsItsThemeTemplate(): void
     {
-        $file = trailingslashit(get_stylesheet_directory()) . RouteTest::TEMPLATE;
         $this->matchRequest([RouterTest::ROUTE_VARIABLE => RouterTest::ROUTE_NAME]);
         $include = new ReflectionMethod(Processor::class, 'includeRouteTemplate');
 
         // Not in the theme: the original template stays.
         $this->assertSame('index.php', $include->invoke($this->processor, 'index.php'));
 
+        // locate_template() looks in the theme paths WordPress set when it loaded (the `$wp_stylesheet_path` global),
+        // which can differ from get_stylesheet_directory() in the test suite.
+        $directory = (string)($GLOBALS['wp_stylesheet_path'] ?? get_stylesheet_directory());
+        $created = !is_dir($directory) && mkdir($directory, 0777, true);
+        $file = $directory . '/' . RouteTest::TEMPLATE;
         file_put_contents($file, '<?php // route template');
         try {
             $this->assertSame($file, $include->invoke($this->processor, 'index.php'));
         } finally {
             unlink($file);
+            if ($created) {
+                rmdir($directory);
+            }
         }
 
         // A template-only route fires no hook.
