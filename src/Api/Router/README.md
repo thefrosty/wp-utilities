@@ -174,3 +174,143 @@ register_deactivation_hook(__FILE__, static function () use ($processor): void {
     delete_option('rewrite_rules');
 });
 ```
+
+## Hotwire (Turbo)
+
+The router works with [Hotwire's Turbo](https://turbo.hotwired.dev/), which updates parts of a page from HTML the
+server sends, with no custom JavaScript. The `Hotwire` namespace is optional; nothing in the router needs it.
+
+| Class | Purpose |
+|---|---|
+| `Hotwire\HotwireAssets` | Hook provider: loads Turbo on the front end as a script module and registers Stimulus. |
+| `Hotwire\TurboRequest` | What Turbo asked for: a Turbo Frame (`getFrameId()`) or a Turbo Stream response (`acceptsStream()`). |
+| `Hotwire\TurboStream` | Builds `<turbo-stream>` actions and sends them as the response. |
+
+```php
+use TheFrosty\WpUtilities\Api\Router\Hotwire\HotwireAssets;
+use TheFrosty\WpUtilities\Api\Router\Hotwire\TurboRequest;
+
+PluginFactory::create('my-plugin')
+    ->add(new HotwireAssets())
+    // With a TurboRequest, Turbo Frame requests load frame templates (see below).
+    ->add(new Processor($router, TurboRequest::fromGlobals()))
+    ->initialize();
+```
+
+### Loading Turbo
+
+`HotwireAssets` loads [Turbo](https://turbo.hotwired.dev/) 8 (`HotwireAssets::TURBO_VERSION`) from jsDelivr as the
+`@hotwired/turbo` script module, on every front-end page. Its own small module, `assets/js/hotwire.js`, imports Turbo
+and applies the Drive setting.
+
+**Turbo Drive is off by default.** Drive turns every link and form into a fetch that swaps the page's `<body>`, and
+many plugins and themes break silently under it: inline scripts, `jQuery(document).ready()` and `wp_footer` scripts
+that expect a full page load. Turbo Frames work without it, and a link or form outside a frame opts in to Turbo with
+`data-turbo="true"`. Turn Drive on for the whole site with `new HotwireAssets(drive: true)`, or per request:
+
+```php
+$processor = new Processor($router, TurboRequest::fromGlobals());
+
+// Drive only on the plugin's routes.
+add_filter(HotwireAssets::TAG_FILTER_DRIVE, static fn(): bool => $processor->getMatchedRoute() !== null);
+```
+
+`HotwireAssets::TAG_FILTER_ENQUEUE` (default `true`) decides whether Turbo loads on a request at all. Return `false` to
+load it only where you use it.
+
+[Stimulus](https://stimulus.hotwired.dev/) is registered as the `@hotwired/stimulus` module but isn't loaded unless one
+of your modules depends on it:
+
+```php
+wp_enqueue_script_module(
+    'my-plugin/controllers',
+    plugins_url('assets/js/controllers.js', __FILE__),
+    [HotwireAssets::MODULE_STIMULUS]
+);
+```
+
+```js
+// assets/js/controllers.js
+import { Application, Controller } from '@hotwired/stimulus'
+
+const application = Application.start()
+application.register('cart', class extends Controller {
+  static targets = ['count']
+})
+```
+
+### Turbo Frames
+
+A link or form inside `<turbo-frame id="cart">` loads its URL with a `Turbo-Frame: cart` header, and Turbo swaps in
+the `<turbo-frame id="cart">` from the response. Give `Processor` a `TurboRequest`, and a frame request for a template
+route loads the route's **frame template** when there is one: the template name with `-frame` before its extension
+(`Processor::getFrameTemplate()`). It's looked up like the page template: child theme, parent theme, then next to the
+plugin template.
+
+| Route | Page request | Frame request |
+|---|---|---|
+| `template: 'cart.php'` | `cart.php` | `cart-frame.php`, else `cart.php` |
+| `templatePath: __DIR__ . '/templates/cart.php'` | theme `cart.php`, else `templates/cart.php` | theme `cart-frame.php`, else `templates/cart-frame.php`, else the page template |
+
+The frame template only needs the frame, so it skips `get_header()` and `get_footer()`:
+
+```php
+<?php // templates/cart-frame.php ?>
+<turbo-frame id="cart">
+    <?php echo esc_html(sprintf('%d items', my_plugin_cart_count())); ?>
+</turbo-frame>
+```
+
+Without a frame template, the full page renders and Turbo picks the frame out of it, which still works but costs a
+whole page render.
+
+### Turbo Streams
+
+A Turbo Stream response changes any elements on the page: `append`, `prepend`, `replace`, `update`, `remove`,
+`before`, `after` and `refresh`. Turbo asks for one when a form is submitted (`TurboRequest::acceptsStream()`). It's a
+natural fit for a hook route:
+
+```php
+use TheFrosty\WpUtilities\Api\Router\Hotwire\TurboRequest;
+use TheFrosty\WpUtilities\Api\Router\Hotwire\TurboStream;
+
+$router->addRoute('my_plugin_add_to_cart', new Route('my-plugin/cart/add', 'my_plugin_add_to_cart'));
+
+add_action('my_plugin_add_to_cart', static function (): void {
+    check_admin_referer('my_plugin_add_to_cart');
+    $count = my_plugin_add_to_cart(absint($_POST['product_id'] ?? 0));
+
+    if (!TurboRequest::fromGlobals()->acceptsStream()) {
+        wp_safe_redirect(wp_get_referer() ?: home_url('/'), 303);
+        exit;
+    }
+
+    TurboStream::send(
+        TurboStream::update('cart-count', esc_html((string)$count)),
+        TurboStream::append('notices', '<p class="notice">' . esc_html__('Added to your cart.', 'my-plugin') . '</p>')
+    );
+});
+```
+
+```php
+<?php // data-turbo="true" opts the form in to Turbo while Drive is off. ?>
+<form action="<?php echo esc_url(home_url('/my-plugin/cart/add/')); ?>" method="post" data-turbo="true">
+    <?php wp_nonce_field('my_plugin_add_to_cart'); ?>
+    <input type="hidden" name="product_id" value="42">
+    <button>Add to cart</button>
+</form>
+<span id="cart-count">2</span>
+<div id="notices"></div>
+```
+
+- `TurboStream::send()` sets the `text/vnd.turbo-stream.html` content type, prints the streams and exits. Use
+  `TurboStream::renderAll()` for the markup only.
+- The HTML is sent as you give it: escape whatever came from the request or the database.
+- `new TurboStream(TurboStream::ACTION_REMOVE, '.notice', multiple: true)` targets a CSS selector (`targets`)
+  instead of one id.
+- A form Turbo submits must answer with a stream, a redirect (303) or an error status (e.g. 422 with the form's
+  errors). A plain 200 page is ignored. Keep the redirect for browsers without JavaScript, as above.
+
+Streams over WebSockets or server-sent events (broadcasting changes to every open page) need a long-lived connection
+that PHP and WordPress don't keep, so they need a service such as Mercure or Pusher. Streams in response to a form or
+link don't.

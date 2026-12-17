@@ -8,6 +8,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\UsesClass;
 use ReflectionMethod;
+use Symfony\Component\HttpFoundation\Request;
+use TheFrosty\WpUtilities\Api\Router\Hotwire\TurboRequest;
 use TheFrosty\WpUtilities\Api\Router\Processor;
 use TheFrosty\WpUtilities\Api\Router\Route;
 use TheFrosty\WpUtilities\Api\Router\Router;
@@ -21,6 +23,7 @@ use WP;
 #[CoversClass(Processor::class)]
 #[UsesClass(Route::class)]
 #[UsesClass(Router::class)]
+#[UsesClass(TurboRequest::class)]
 #[Group('api')]
 class ProcessorTest extends TestCase
 {
@@ -208,6 +211,45 @@ class ProcessorTest extends TestCase
         $this->assertSame('index.php', $include->invoke($this->processor, 'index.php'));
     }
 
+    public function testGetFrameTemplate(): void
+    {
+        $this->assertSame('cart-frame.php', Processor::getFrameTemplate('cart.php'));
+        $this->assertSame('my-plugin/index-frame.php', Processor::getFrameTemplate('my-plugin/index.php'));
+        $this->assertSame('/plugin.dir/templates/cart-frame', Processor::getFrameTemplate('/plugin.dir/templates/cart'));
+    }
+
+    public function testATurboFrameRequestLoadsTheFrameTemplate(): void
+    {
+        $pluginTemplate = sys_get_temp_dir() . '/wp-utilities-router-cart.php';
+        $frameTemplate = Processor::getFrameTemplate($pluginTemplate);
+        file_put_contents($pluginTemplate, '<?php // page');
+        file_put_contents($frameTemplate, '<?php // frame');
+        $this->router->addRoute('my_plugin_cart', new Route('my-plugin/cart', templatePath: $pluginTemplate));
+        $include = new ReflectionMethod(Processor::class, 'includeRouteTemplate');
+        $frame = new TurboRequest(Request::create('/my-plugin/cart/', server: ['HTTP_TURBO_FRAME' => 'cart']));
+
+        try {
+            // A frame request gets the frame template.
+            $processor = new Processor($this->router, $frame);
+            $this->matchRequest([RouterTest::ROUTE_VARIABLE => 'my_plugin_cart'], $processor);
+            $this->assertSame($frameTemplate, $include->invoke($processor, 'index.php'));
+
+            // A full page request, or a processor without a TurboRequest, gets the page template.
+            $page = new Processor($this->router, new TurboRequest(Request::create('/my-plugin/cart/')));
+            $this->matchRequest([RouterTest::ROUTE_VARIABLE => 'my_plugin_cart'], $page);
+            $this->assertSame($pluginTemplate, $include->invoke($page, 'index.php'));
+            $this->matchRequest([RouterTest::ROUTE_VARIABLE => 'my_plugin_cart']);
+            $this->assertSame($pluginTemplate, $include->invoke($this->processor, 'index.php'));
+
+            // No frame template: the frame request falls back to the page template.
+            unlink($frameTemplate);
+            $this->assertSame($pluginTemplate, $include->invoke($processor, 'index.php'));
+        } finally {
+            @unlink($frameTemplate); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+            unlink($pluginTemplate);
+        }
+    }
+
     public function testOtherRequestsAreLeftAlone(): void
     {
         $this->matchRequest(['pagename' => 'my-plugin']);
@@ -228,11 +270,12 @@ class ProcessorTest extends TestCase
     /**
      * Call the protected `matchRequest()` with these query variables.
      * @param array<string, mixed> $queryVars
+     * @param Processor|null $processor Defaults to the test's processor.
      */
-    private function matchRequest(array $queryVars): void
+    private function matchRequest(array $queryVars, ?Processor $processor = null): void
     {
         $wp = new WP();
         $wp->query_vars = $queryVars;
-        new ReflectionMethod(Processor::class, 'matchRequest')->invoke($this->processor, $wp);
+        new ReflectionMethod(Processor::class, 'matchRequest')->invoke($processor ?? $this->processor, $wp);
     }
 }
