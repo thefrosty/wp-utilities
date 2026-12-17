@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use ReflectionMethod;
 use TheFrosty\WpUtilities\Api\Router\Hotwire\HotwireAssets;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
-use TheFrosty\WpUtilities\WpAdmin\RestrictManagePosts;
+use TheFrosty\WpUtilities\Utils\Assets;
 use function str_replace;
 
 /**
@@ -18,7 +18,7 @@ use function str_replace;
  * @package TheFrosty\WpUtilities\Tests\Api\Router\Hotwire
  */
 #[CoversClass(HotwireAssets::class)]
-#[UsesClass(RestrictManagePosts::class)]
+#[UsesClass(Assets::class)]
 #[Group('api')]
 class HotwireAssetsTest extends TestCase
 {
@@ -49,7 +49,7 @@ class HotwireAssetsTest extends TestCase
         $this->enqueue(new HotwireAssets());
         $modules = $this->printModules();
 
-        $this->assertStringContainsString(RestrictManagePosts::getAssetsUrl() . 'hotwire', $modules);
+        $this->assertStringContainsString(Assets::getUrl() . 'hotwire', $modules);
         // Turbo is in the import map, for the module's `import * as Turbo from '@hotwired/turbo'`.
         $this->assertStringContainsString('"' . HotwireAssets::MODULE_TURBO . '"', $modules);
         $this->assertStringContainsString('@hotwired/turbo@' . HotwireAssets::TURBO_VERSION . '/dist/', $modules);
@@ -60,7 +60,7 @@ class HotwireAssetsTest extends TestCase
         add_filter(HotwireAssets::TAG_FILTER_ENQUEUE, '__return_false');
         $this->enqueue(new HotwireAssets());
 
-        $this->assertStringNotContainsString(RestrictManagePosts::getAssetsUrl() . 'hotwire', $this->printModules());
+        $this->assertStringNotContainsString(Assets::getUrl() . 'hotwire', $this->printModules());
     }
 
     public function testDriveIsOffUnlessTurnedOn(): void

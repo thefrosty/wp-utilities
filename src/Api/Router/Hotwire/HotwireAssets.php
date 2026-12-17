@@ -6,7 +6,7 @@ namespace TheFrosty\WpUtilities\Api\Router\Hotwire;
 
 use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
 use TheFrosty\WpUtilities\Plugin\Plugin;
-use TheFrosty\WpUtilities\WpAdmin\RestrictManagePosts;
+use TheFrosty\WpUtilities\Utils\Assets;
 use function apply_filters;
 use function defined;
 use function sprintf;
@@ -120,7 +120,7 @@ class HotwireAssets extends AbstractHookProvider
         );
         wp_register_script_module(
             self::MODULE,
-            RestrictManagePosts::getAssetsUrl() . sprintf(self::MODULE_FILE, $min),
+            Assets::getUrl() . sprintf(self::MODULE_FILE, $min),
             [self::MODULE_TURBO],
             null
         );
