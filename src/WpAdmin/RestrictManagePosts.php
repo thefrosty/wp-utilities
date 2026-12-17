@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\WpAdmin;
 
-use Composer\InstalledVersions;
 use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestInterface;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestTrait;
+use TheFrosty\WpUtilities\Utils\Assets;
 use TheFrosty\WpUtilities\WpAdmin\Models\OptionValueLabel;
 use WP_Query;
 use function apply_filters;
@@ -51,13 +51,20 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
 
     /**
      * The jsDelivr URL of this package's `assets/js/` directory, for a version (tag without the "v", or a commit).
+     * @deprecated 4.7.0 Use \TheFrosty\WpUtilities\Utils\Assets::CDN_URL.
      */
-    public const string ASSETS_CDN_URL = 'https://cdn.jsdelivr.net/gh/thefrosty/wp-utilities@%s/assets/js/';
+    public const string ASSETS_CDN_URL = Assets::CDN_URL;
 
     /**
      * The package name, for its installed version.
+     * @deprecated 4.7.0 Use \TheFrosty\WpUtilities\Utils\Assets::PACKAGE.
      */
-    public const string PACKAGE = 'thefrosty/wp-utilities';
+    public const string PACKAGE = Assets::PACKAGE;
+
+    /**
+     * The utility functions module's file in `assets/js/`, without `.js`.
+     */
+    public const string FILE_UTILITY_FUNCTIONS = 'utilities/functions';
 
     /**
      * The jsDelivr URL of Tom Select's `dist/` directory, for a version.
@@ -129,11 +136,6 @@ class RestrictManagePosts extends AbstractHookProvider implements HttpFoundation
 CSS;
 
     /**
-     * The asset version used when the installed version can't be read: the latest 4.x.
-     */
-    private const string ASSETS_VERSION_FALLBACK = '4';
-
-    /**
      * Get the applied filters for meta tag keys.
      * @param string $post_type
      * @return array
@@ -177,44 +179,35 @@ CSS;
     }
 
     /**
-     * The installed version of this package, for its asset URLs (see `resolveAssetsVersion()`).
+     * The installed version of this package, for its asset URLs.
+     * @deprecated 4.7.0 Use \TheFrosty\WpUtilities\Utils\Assets::getVersion().
      * @return string
      */
     public static function getAssetsVersion(): string
     {
-        $installed = InstalledVersions::isInstalled(self::PACKAGE);
-
-        return self::resolveAssetsVersion(
-            $installed ? InstalledVersions::getPrettyVersion(self::PACKAGE) : null,
-            $installed ? InstalledVersions::getReference(self::PACKAGE) : null
-        );
+        return Assets::getVersion();
     }
 
     /**
-     * The asset version for an installed version: "4.5.2" for a tag ("v4.5.2" or "4.5.2"), the commit for anything
-     * else (e.g. a branch), or "4" when neither is known.
+     * The asset version for an installed version.
+     * @deprecated 4.7.0 Use \TheFrosty\WpUtilities\Utils\Assets::resolveVersion().
      * @param string|null $pretty_version Composer's pretty version.
      * @param string|null $reference The installed commit.
      * @return string
      */
     public static function resolveAssetsVersion(?string $pretty_version, ?string $reference): string
     {
-        if ($pretty_version !== null && preg_match('/^v?(?P<version>\d+\.\d+\.\d+)$/', $pretty_version, $matches)) {
-            return $matches['version'];
-        }
-
-        return $reference !== null && preg_match('/^[0-9a-f]{7,40}$/', $reference) ?
-            $reference : self::ASSETS_VERSION_FALLBACK;
+        return Assets::resolveVersion($pretty_version, $reference);
     }
 
     /**
-     * The URL of this package's `assets/js/` directory. Defaults to jsDelivr, pinned to the installed version.
-     * Filter it (`TAG_FILTER_ASSETS_URL`) to serve the assets from the site instead.
+     * The URL of this package's `assets/js/` directory for these filters: `Assets::getUrl()`, then filtered by
+     * `TAG_FILTER_ASSETS_URL`, which only applies here. Filter `Assets::TAG_FILTER_URL` to change it everywhere.
      * @return string
      */
     public static function getAssetsUrl(): string
     {
-        $default = sprintf(self::ASSETS_CDN_URL, self::getAssetsVersion());
+        $default = Assets::getUrl();
         $url = apply_filters(self::TAG_FILTER_ASSETS_URL, $default);
 
         return trailingslashit(is_string($url) && $url !== '' ? $url : $default);
@@ -267,12 +260,12 @@ CSS;
         $assets = self::getAssetsUrl();
         wp_register_script_module(
             self::MODULE_UTILITY_FUNCTIONS,
-            sprintf('%sutilities/functions%s.js', $assets, $min),
+            Assets::getFileUrl(self::FILE_UTILITY_FUNCTIONS, $assets),
             version: null
         );
         wp_register_script_module(
             self::MODULE,
-            sprintf('%s%s%s.js', $assets, self::HANDLE, $min),
+            Assets::getFileUrl(self::HANDLE, $assets),
             [self::MODULE_UTILITY_FUNCTIONS],
             null
         );
