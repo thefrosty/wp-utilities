@@ -24,7 +24,7 @@ class RouteTest extends TestCase
 
     /**
      * Invalid constructor arguments.
-     * @return array<string, array{0: string, 1: string|null, 2: string|null}>
+     * @return array<string, array{0: string, 1: string|null, 2: string|null, 3?: string|null}>
      */
     public static function invalidRoutes(): array
     {
@@ -33,6 +33,7 @@ class RouteTest extends TestCase
             'slashes only' => ['//', null, self::TEMPLATE],
             'empty hook' => ['my-plugin', '', null],
             'empty template' => ['my-plugin', null, ''],
+            'empty template path' => ['my-plugin', null, self::TEMPLATE, ''],
             'no hook or template' => ['my-plugin', null, null],
         ];
     }
@@ -58,6 +59,22 @@ class RouteTest extends TestCase
         $this->assertNull($route->getHook());
         $this->assertTrue($route->hasTemplate());
         $this->assertSame(self::TEMPLATE, $route->getTemplate());
+        $this->assertFalse($route->hasTemplatePath());
+        $this->assertNull($route->getTemplatePath());
+    }
+
+    public function testPluginTemplateRoute(): void
+    {
+        $path = '/plugins/my-plugin/templates/' . self::TEMPLATE;
+        $route = new Route('my-plugin', templatePath: $path);
+
+        // The theme override defaults to the plugin template's file name.
+        $this->assertSame(self::TEMPLATE, $route->getTemplate());
+        $this->assertTrue($route->hasTemplatePath());
+        $this->assertSame($path, $route->getTemplatePath());
+
+        $route = new Route('my-plugin', template: 'my-plugin/index.php', templatePath: $path);
+        $this->assertSame('my-plugin/index.php', $route->getTemplate());
     }
 
     public function testRouteWithAHookAndATemplate(): void
@@ -69,9 +86,13 @@ class RouteTest extends TestCase
     }
 
     #[DataProvider('invalidRoutes')]
-    public function testInvalidRoutesThrow(string $path, ?string $hook, ?string $template): void
-    {
+    public function testInvalidRoutesThrow(
+        string $path,
+        ?string $hook,
+        ?string $template,
+        ?string $templatePath = null
+    ): void {
         $this->expectException(InvalidArgumentException::class);
-        new Route($path, $hook, $template);
+        new Route($path, $hook, $template, $templatePath);
     }
 }

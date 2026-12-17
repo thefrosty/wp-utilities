@@ -178,6 +178,36 @@ class ProcessorTest extends TestCase
         $this->assertFalse($fired);
     }
 
+    public function testAPluginTemplateLoadsUnlessTheThemeOverridesIt(): void
+    {
+        $pluginTemplate = sys_get_temp_dir() . '/wp-utilities-router-' . RouteTest::TEMPLATE;
+        file_put_contents($pluginTemplate, '<?php // plugin template');
+        $this->router->addRoute('my_plugin_bundled', new Route('my-plugin/bundled', templatePath: $pluginTemplate));
+        $this->matchRequest([RouterTest::ROUTE_VARIABLE => 'my_plugin_bundled']);
+        $include = new ReflectionMethod(Processor::class, 'includeRouteTemplate');
+
+        // No theme copy: the plugin's template.
+        $this->assertSame($pluginTemplate, $include->invoke($this->processor, 'index.php'));
+
+        // A theme copy named after the plugin template's file overrides it.
+        $directory = (string)($GLOBALS['wp_stylesheet_path'] ?? get_stylesheet_directory());
+        $created = !is_dir($directory) && mkdir($directory, 0777, true);
+        $themeTemplate = $directory . '/' . basename($pluginTemplate);
+        file_put_contents($themeTemplate, '<?php // theme override');
+        try {
+            $this->assertSame($themeTemplate, $include->invoke($this->processor, 'index.php'));
+        } finally {
+            unlink($themeTemplate);
+            if ($created) {
+                rmdir($directory);
+            }
+        }
+
+        // Neither exists: WordPress' template stays.
+        unlink($pluginTemplate);
+        $this->assertSame('index.php', $include->invoke($this->processor, 'index.php'));
+    }
+
     public function testOtherRequestsAreLeftAlone(): void
     {
         $this->matchRequest(['pagename' => 'my-plugin']);

@@ -7,7 +7,7 @@ It has three classes:
 
 | Class | Purpose |
 |---|---|
-| `Route` | A path, plus the action fired and/or the theme template loaded when the path is requested. |
+| `Route` | A path, plus the action fired and/or the template loaded when the path is requested. |
 | `Router` | Holds the named routes, turns them into rewrite rules and matches a request back to its route. |
 | `Processor` | The hook provider: it connects a `Router` to WordPress. |
 
@@ -24,8 +24,8 @@ use TheFrosty\WpUtilities\Api\Router\Router;
 use TheFrosty\WpUtilities\Plugin\PluginFactory;
 
 $router = new Router('my_plugin_route')
-    // GET /my-plugin/ loads my-plugin.php from the (child) theme.
-    ->addRoute('my_plugin_index', new Route('my-plugin', template: 'my-plugin.php'))
+    // GET /my-plugin/ loads the plugin's templates/my-plugin.php, unless the theme has a my-plugin.php.
+    ->addRoute('my_plugin_index', new Route('my-plugin', templatePath: __DIR__ . '/templates/my-plugin.php'))
     // GET /my-plugin/redirect/ fires the my_plugin_redirect action.
     ->addRoute('my_plugin_redirect', new Route('my-plugin/redirect', 'my_plugin_redirect'));
 
@@ -50,17 +50,19 @@ WordPress doesn't use rewrite rules at all.
 ## Route
 
 ```php
-new Route(string $path, ?string $hook = null, ?string $template = null);
+new Route(string $path, ?string $hook = null, ?string $template = null, ?string $templatePath = null);
 ```
 
 | Argument | Description |
 |---|---|
 | `$path` | The path, relative to the home URL. Leading and trailing slashes are ignored, and a trailing slash is optional in the request. |
 | `$hook` | The action fired on `template_redirect` when the route matches. It receives the `Route`. |
-| `$template` | The theme template loaded on `template_include` when the route matches, found with `locate_template()` (child theme first, then parent). |
+| `$template` | The template's name in the theme, loaded on `template_include` when the route matches, e.g. `my-plugin.php` or `my-plugin/index.php`. Defaults to the file name of `$templatePath`. |
+| `$templatePath` | The absolute path of your plugin's own template, loaded when the theme has no `$template`. |
 
-A route needs a hook, a template or both. The constructor throws `InvalidArgumentException` for an empty path, an
-empty hook or template, or a route with neither.
+A route needs a hook, a template (a `$template`, a `$templatePath` or both) or both. The constructor throws
+`InvalidArgumentException` for an empty path, an empty hook, template or template path, or a route with no hook and
+no template.
 
 The path becomes the rewrite rule regex `^{path}/?$`, so regex characters work, e.g. `my-plugin/(?:a|b)`. Escape them
 to match them literally. A route only matches whole paths: `my-plugin` doesn't match `/my-plugin/other/`.
@@ -70,15 +72,41 @@ to match them literally. A route only matches whole paths: `my-plugin` doesn't m
 | `getPath()` | The path, without leading or trailing slashes. |
 | `getRegex()` | The rewrite rule regex, e.g. `^my-plugin/redirect/?$`. |
 | `getHook()` / `hasHook()` | The action, or `null`, and whether there is one. |
-| `getTemplate()` / `hasTemplate()` | The template, or `null`, and whether there is one. |
+| `getTemplate()` / `hasTemplate()` | The template's name in the theme, or `null`, and whether there is one. |
+| `getTemplatePath()` / `hasTemplatePath()` | The plugin template's path, or `null`, and whether there is one. |
+
+### Templates and theme overrides
+
+The template is looked up in this order, and the first that exists loads:
+
+1. The child theme's `$template`.
+2. The parent theme's `$template`.
+3. Your plugin's `$templatePath`.
+4. WordPress' own template for the request.
+
+So ship a template with your plugin and themes can still override it, the way WooCommerce templates work. To keep
+theme overrides in a folder, name it in `$template`:
+
+```php
+// The theme overrides it with my-plugin/archive.php.
+new Route(
+    'my-plugin/archive',
+    template: 'my-plugin/archive.php',
+    templatePath: __DIR__ . '/templates/archive.php'
+);
+```
+
+Leave out `$templatePath` to only load a theme template, and leave out `$template` to use the plugin template's file
+name in the theme.
 
 ### Hook and template routes
 
 - **Hook only:** the action runs on `template_redirect`, before any template loads. Redirect, or send a response and
   `exit`, e.g. with `wp_send_json()`. If the action returns without exiting, WordPress carries on and loads the
   template it would for the request (usually the blog index).
-- **Template only:** the theme template replaces the one WordPress picked. If the theme has no such file, WordPress'
-  template is kept.
+- **Template only:** the route's template replaces the one WordPress picked (see
+  [Templates and theme overrides](#templates-and-theme-overrides)). If neither the theme nor your plugin has it,
+  WordPress' template is kept.
 - **Both:** the action runs first, so it can set things up (e.g. `set_query_var()`) for the template.
 
 ## Router
@@ -120,7 +148,7 @@ new Processor(Router $router);
 | `init` | Compiles the router's rewrite rules, and flushes the rewrite rules when the routes changed. |
 | `parse_request` | Matches the request's query variables to a route. |
 | `template_redirect` | Fires the matched route's action, with the `Route`. |
-| `template_include` | Loads the matched route's template, if the theme has it. |
+| `template_include` | Loads the matched route's template: the theme's copy, else your plugin's. |
 
 `getMatchedRoute()` returns the route the current request matched, or `null`. `getRouter()` returns the router.
 

@@ -9,6 +9,7 @@ use WP;
 use function do_action;
 use function flush_rewrite_rules;
 use function get_option;
+use function is_readable;
 use function locate_template;
 use function sprintf;
 use function update_option;
@@ -17,7 +18,7 @@ use function update_option;
  * Class Processor
  * Hooks a {@see Router} into WordPress: registers its rewrite rules on `init` (flushing them when the routes change),
  * matches the request on `parse_request`, fires the route's action on `template_redirect` and loads its template on
- * `template_include`.
+ * `template_include`: the theme's copy if it has one, otherwise the plugin's.
  * @package TheFrosty\WpUtilities\Api\Router
  */
 class Processor extends AbstractHookProvider
@@ -122,7 +123,8 @@ class Processor extends AbstractHookProvider
     }
 
     /**
-     * Load the matched route's template from the (child) theme, when it exists.
+     * Load the matched route's template: the child theme's, else the parent theme's, else the plugin's template path.
+     * WordPress' own template stays when none of them exist.
      * @param string $template
      * @return string
      */
@@ -133,8 +135,13 @@ class Processor extends AbstractHookProvider
             return $template;
         }
 
-        $routeTemplate = locate_template($routeTemplate);
+        $themeTemplate = locate_template($routeTemplate);
+        if ($themeTemplate !== '') {
+            return $themeTemplate;
+        }
 
-        return $routeTemplate !== '' ? $routeTemplate : $template;
+        $pluginTemplate = $this->matchedRoute->getTemplatePath();
+
+        return $pluginTemplate !== null && is_readable($pluginTemplate) ? $pluginTemplate : $template;
     }
 }
