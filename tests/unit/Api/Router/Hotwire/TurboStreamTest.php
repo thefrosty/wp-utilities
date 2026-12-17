@@ -7,6 +7,8 @@ namespace TheFrosty\WpUtilities\Tests\Api\Router\Hotwire;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\UsesFunction;
+use Symfony\Component\HttpFoundation\Response;
 use TheFrosty\WpUtilities\Api\Router\Hotwire\TurboStream;
 use TheFrosty\WpUtilities\Exceptions\TerminationException;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
@@ -16,6 +18,8 @@ use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
  * @package TheFrosty\WpUtilities\Tests\Api\Router\Hotwire
  */
 #[CoversClass(TurboStream::class)]
+#[UsesFunction('TheFrosty\WpUtilities\exitOrThrow')]
+#[UsesFunction('TheFrosty\WpUtilities\isPhpunit')]
 #[Group('api')]
 class TurboStreamTest extends TestCase
 {
@@ -80,6 +84,18 @@ class TurboStreamTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         new TurboStream(TurboStream::ACTION_REPLACE);
+    }
+
+    public function testToResponse(): void
+    {
+        $response = TurboStream::toResponse(TurboStream::remove('notice'), TurboStream::refresh());
+
+        $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $this->assertSame(TurboStream::CONTENT_TYPE . '; charset=utf-8', $response->headers->get('Content-Type'));
+        $this->assertSame(
+            TurboStream::renderAll(TurboStream::remove('notice'), TurboStream::refresh()),
+            $response->getContent()
+        );
     }
 
     public function testSendPrintsTheStreamsAndExits(): void

@@ -304,7 +304,7 @@ add_action('my_plugin_add_to_cart', static function (): void {
 ```
 
 - `TurboStream::send()` sets the `text/vnd.turbo-stream.html` content type, prints the streams and exits. Use
-  `TurboStream::renderAll()` for the markup only.
+  `TurboStream::toResponse()` for a Symfony `Response` instead, or `TurboStream::renderAll()` for the markup only.
 - The HTML is sent as you give it: escape whatever came from the request or the database.
 - `new TurboStream(TurboStream::ACTION_REMOVE, '.notice', multiple: true)` targets a CSS selector (`targets`)
   instead of one id.

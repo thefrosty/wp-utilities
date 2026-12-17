@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace TheFrosty\WpUtilities\Api\Router\Hotwire;
 
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\Response;
 use function array_map;
 use function esc_attr;
-use function header;
-use function headers_sent;
 use function implode;
 use function in_array;
 use function sprintf;
-use function status_header;
 use function TheFrosty\WpUtilities\exitOrThrow;
 
 /**
@@ -71,9 +69,9 @@ readonly class TurboStream
     private const string ELEMENT_FORMAT = '<turbo-stream action="%s"%s>%s</turbo-stream>';
     private const string TARGET_FORMAT = ' %s="%s"';
     private const string TEMPLATE_FORMAT = '<template>%s</template>';
-    private const string CONTENT_TYPE_HEADER = 'Content-Type: %s; charset=%s';
+    private const string HEADER_CONTENT_TYPE = 'Content-Type';
+    private const string CONTENT_TYPE_FORMAT = '%s; charset=%s';
     private const string CHARSET = 'utf-8';
-    private const int STATUS_OK = 200;
 
     /**
      * TurboStream constructor.
@@ -194,20 +192,28 @@ readonly class TurboStream
     }
 
     /**
-     * Send streams as the response, with the Turbo Stream content type, and exit (throws a
-     * `TerminationException` instead under PHPUnit).
+     * Build the response for streams: a 200 with the Turbo Stream content type.
+     * @param self ...$streams
+     * @return Response
+     */
+    public static function toResponse(self ...$streams): Response
+    {
+        return new Response(
+            self::renderAll(...$streams),
+            Response::HTTP_OK,
+            [self::HEADER_CONTENT_TYPE => sprintf(self::CONTENT_TYPE_FORMAT, self::CONTENT_TYPE, self::CHARSET)]
+        );
+    }
+
+    /**
+     * Send streams as the response and exit (throws a `TerminationException` instead under PHPUnit). The headers are
+     * skipped when output has already started.
      * @param self ...$streams
      * @return never
      */
     public static function send(self ...$streams): never
     {
-        if (!headers_sent()) {
-            status_header(self::STATUS_OK);
-            header(sprintf(self::CONTENT_TYPE_HEADER, self::CONTENT_TYPE, self::CHARSET));
-        }
-
-        // The HTML is the caller's, escaped where it builds it.
-        echo self::renderAll(...$streams); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        self::toResponse(...$streams)->sendHeaders()->sendContent();
         exitOrThrow();
     }
 
