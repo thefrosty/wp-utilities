@@ -118,13 +118,12 @@ class PostMetaReadmeTest extends TestCase
     }
 
     /**
-     * Run the example's addHooks(), then its init callback.
+     * Run the example's init callback. Not through addHooks(): this TestCase doesn't restore hooks, and a later test
+     * that fires init would register the example's managers again.
      * @param Featured|Spotlight $example
      */
     private function register(Featured|Spotlight $example): void
     {
-        $example->addHooks();
-        $this->assertNotFalse(has_action('init'));
         (new ReflectionMethod($example, 'register'))->invoke($example);
     }
 
