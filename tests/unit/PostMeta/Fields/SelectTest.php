@@ -57,6 +57,40 @@ class SelectTest extends TestCase
         wp_delete_post($post_id, true);
     }
 
+    public function testOptgroupsRenderAndTheirOptionsAreChoices(): void
+    {
+        $post_id = wp_insert_post(['post_title' => 'Select optgroups', 'post_status' => 'publish']);
+        $field = new Select(['id' => 'size', 'default' => 'm', 'options' => [
+            'none' => 'None',
+            'Small "sizes"' => ['xs' => 'Extra small', 's' => 'Small'],
+            'Large' => ['l' => 'Large', 'xl' => '<b>Extra large</b>'],
+        ]]);
+        $manager = new PostMetaManager('details', 'Details', ['size' => $field]);
+        (new ReflectionProperty(PostMetaManager::class, 'post'))->setValue($manager, get_post($post_id));
+        update_post_meta($post_id, 'size', 'l');
+
+        ob_start();
+        $field->render();
+        $html = (string)ob_get_clean();
+
+        $this->assertStringContainsString('<option value="none">None</option>', $html);
+        $this->assertStringContainsString(
+            '<optgroup label="Small &quot;sizes&quot;"><option value="xs">Extra small</option>',
+            $html
+        );
+        $this->assertStringContainsString('<optgroup label="Large"><option value="l" selected=\'selected\'>Large', $html);
+        $this->assertSame(2, substr_count($html, '</optgroup>'));
+        $this->assertStringNotContainsString('<b>', $html);
+
+        $this->assertSame(
+            ['none' => 'None', 'xs' => 'Extra small', 's' => 'Small', 'l' => 'Large', 'xl' => '<b>Extra large</b>'],
+            $field->getChoices()
+        );
+        $this->assertSame('xl', $field->sanitize('xl'), 'An option inside a group.');
+        $this->assertSame('m', $field->sanitize('Large'), "A group's label isn't an option.");
+        wp_delete_post($post_id, true);
+    }
+
     public function testSanitizeKeepsOnlyAnOptionOrTheDefault(): void
     {
         $field = $this->field();
