@@ -14,8 +14,10 @@ use TheFrosty\WpUtilities\Api\ValidationRules\IsCallable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOfException;
 use TheFrosty\WpUtilities\Exceptions\ValidationException;
+use TheFrosty\WpUtilities\PostMeta\Fields\Checkbox;
 use TheFrosty\WpUtilities\PostMeta\Fields\Text;
 use TheFrosty\WpUtilities\PostMeta\FieldsRegistrar;
+use TheFrosty\WpUtilities\PostMeta\TermMetaManager;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 
 /**
@@ -27,6 +29,7 @@ use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 #[UsesClass(IsCallable::class)]
 #[UsesClass(IsInstanceOf::class)]
 #[UsesClass(IsInstanceOfException::class)]
+#[UsesClass(Checkbox::class)]
 #[UsesClass(Text::class)]
 #[UsesTrait(ValidatorTrait::class)]
 #[Group('post-meta')]
@@ -89,6 +92,22 @@ class FieldsRegistrarTest extends TestCase
             $this->assertInstanceOf(\Respect\Validation\Exceptions\NestedValidationException::class, $exception->getPrevious());
             $this->assertSame([], FieldsRegistrar::$fields ?? [], 'Nothing is registered.');
         }
+    }
+
+    public function testAddRegistersTermMetaForATaxonomy(): void
+    {
+        FieldsRegistrar::add([
+            'id' => 'wpu_term_flag',
+            'field' => Checkbox::class,
+            'single' => true,
+            'type' => 'string',
+            'types' => ['category'],
+        ], 'category', TermMetaManager::OBJECT_TYPE);
+
+        $this->assertInstanceOf(Checkbox::class, FieldsRegistrar::get('wpu_term_flag', 'category', 'term'));
+        $this->assertTrue(registered_meta_key_exists('term', 'wpu_term_flag', 'category'));
+        $this->assertFalse(registered_meta_key_exists('post', 'wpu_term_flag', 'category'));
+        unregister_meta_key('term', 'wpu_term_flag', 'category');
     }
 
     public function testNullSanitizeCallbackIsAllowed(): void

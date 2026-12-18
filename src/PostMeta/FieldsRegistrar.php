@@ -13,7 +13,7 @@ use TheFrosty\WpUtilities\Api\ValidationRules\IsCallable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
 use TheFrosty\WpUtilities\PostMeta\Fields\AbstractField;
 use TheFrosty\WpUtilities\PostMeta\Fields\Text;
-use function register_post_meta;
+use function register_meta;
 
 /**
  * Class FieldManager
@@ -35,7 +35,7 @@ class FieldsRegistrar implements ValidatorInterface
      * Field registration.
      * @param array $args Data used to describe the meta key when registered. See
      *  {@see register_meta()} for a list of supported arguments.
-     * @param string $type if the object type is "post", the post type. If left empty, the meta key will be registered
+     * @param string $type The post type, or the taxonomy when the object type is "term". If left empty, the meta key will be registered
      *     on the entire object type. Default empty.
      * @type string $type The type of data associated with this meta key.
      * @param string $object_type Type of object metadata is for. Accepts 'blog', 'post', 'comment', 'term',
@@ -108,7 +108,8 @@ class FieldsRegistrar implements ValidatorInterface
 
             $field = $args['field'];
             self::$fields[$args['object_type']][$type][$args['id']] = new $field($args);
-            register_post_meta($type, $args['id'], $args);
+            // The post type or taxonomy, as register_post_meta() and register_term_meta() pass it.
+            register_meta($args['object_type'], $args['id'], [...$args, 'object_subtype' => $type]);
         }
     }
 
