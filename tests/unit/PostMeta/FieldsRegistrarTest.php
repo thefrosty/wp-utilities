@@ -14,6 +14,7 @@ use TheFrosty\WpUtilities\Api\ValidationRules\IsCallable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOfException;
 use TheFrosty\WpUtilities\Exceptions\ValidationException;
+use TheFrosty\WpUtilities\Plugin\HooksTrait;
 use TheFrosty\WpUtilities\PostMeta\Fields\Checkbox;
 use TheFrosty\WpUtilities\PostMeta\Fields\Text;
 use TheFrosty\WpUtilities\PostMeta\FieldsRegistrar;
@@ -31,6 +32,8 @@ use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 #[UsesClass(IsInstanceOfException::class)]
 #[UsesClass(Checkbox::class)]
 #[UsesClass(Text::class)]
+// Inserting a post or term runs the save hooks other tests' managers registered (this TestCase keeps hooks).
+#[UsesTrait(HooksTrait::class)]
 #[UsesTrait(ValidatorTrait::class)]
 #[Group('post-meta')]
 class FieldsRegistrarTest extends TestCase
