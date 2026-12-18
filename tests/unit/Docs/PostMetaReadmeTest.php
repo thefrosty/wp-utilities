@@ -46,6 +46,15 @@ use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 #[Group('docs')]
 class PostMetaReadmeTest extends TestCase
 {
+    private const array HOOKS = [
+        'add_meta_boxes_post',
+        'category_add_form_fields',
+        'category_edit_form_fields',
+        'created_category',
+        'edited_category',
+        'save_post_post',
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -57,8 +66,13 @@ class PostMetaReadmeTest extends TestCase
 
     protected function tearDown(): void
     {
-        (new ReflectionProperty(AbstractManager::class, 'request'))->setValue(null, null);
-        (new ReflectionProperty(TermMetaManager::class, 'request'))->setValue(null, null);
+        // This TestCase doesn't restore hooks between tests: remove the examples' managers, and leave the managers an
+        // empty request rather than none, so a later save_post or edited_category can't reach a null one.
+        foreach (self::HOOKS as $hook) {
+            remove_all_actions($hook);
+        }
+        (new ReflectionProperty(AbstractManager::class, 'request'))->setValue(null, new Request());
+        (new ReflectionProperty(TermMetaManager::class, 'request'))->setValue(null, new Request());
         unregister_meta_key('post', Featured::META_KEY, Featured::POST_TYPE);
         unregister_meta_key('term', Spotlight::META_KEY, Spotlight::TAXONOMY);
         FieldsRegistrar::$fields = [];
@@ -71,7 +85,7 @@ class PostMetaReadmeTest extends TestCase
         $this->register(new Featured());
         $this->assertTrue(registered_meta_key_exists('post', Featured::META_KEY, Featured::POST_TYPE));
 
-        $post_id = self::factory()->post->create();
+        $post_id = wp_insert_post(['post_title' => __FUNCTION__, 'post_status' => 'publish']);
         $this->assertSame(Checkbox::UNCHECKED, get_post_meta($post_id, Featured::META_KEY, true));
 
         // In the post editor's sidebar, low down.
@@ -87,6 +101,7 @@ class PostMetaReadmeTest extends TestCase
         $this->submit(AbstractManager::class, Featured::BOX_ID, []);
         wp_update_post(['ID' => $post_id]);
         $this->assertSame(Checkbox::UNCHECKED, get_post_meta($post_id, Featured::META_KEY, true));
+        wp_delete_post($post_id, true);
     }
 
     public function testTermFieldQuickStartMatchesTheReadme(): void
@@ -94,11 +109,12 @@ class PostMetaReadmeTest extends TestCase
         $this->register(new Spotlight());
         $this->assertTrue(registered_meta_key_exists('term', Spotlight::META_KEY, Spotlight::TAXONOMY));
 
-        $term_id = self::factory()->category->create();
+        $term_id = (int)wp_insert_term(__FUNCTION__, Spotlight::TAXONOMY)['term_id'];
         $this->submit(TermMetaManager::class, Spotlight::BOX_ID, [Spotlight::META_KEY => 'yes']);
         wp_update_term($term_id, Spotlight::TAXONOMY);
 
         $this->assertSame(Checkbox::DEFAULT_OPTION_VALUE, get_term_meta($term_id, Spotlight::META_KEY, true));
+        wp_delete_term($term_id, Spotlight::TAXONOMY);
     }
 
     /**
