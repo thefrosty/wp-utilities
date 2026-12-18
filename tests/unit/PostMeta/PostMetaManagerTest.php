@@ -18,6 +18,8 @@ use TheFrosty\WpUtilities\PostMeta\AbstractManager;
 use TheFrosty\WpUtilities\PostMeta\Fields\Checkbox;
 use TheFrosty\WpUtilities\PostMeta\Fields\Text;
 use TheFrosty\WpUtilities\PostMeta\FieldsRegistrar;
+use TheFrosty\WpUtilities\PostMeta\MetaBoxContext;
+use TheFrosty\WpUtilities\PostMeta\MetaBoxPriority;
 use TheFrosty\WpUtilities\PostMeta\PostMetaManager;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use WP_Post;
@@ -167,7 +169,7 @@ class PostMetaManagerTest extends TestCase
         // Already added: the existing instance is kept.
         $this->manager->addField('wpu_registered', 'post');
         $this->assertSame($field, $this->fields()['wpu_registered']);
-        FieldsRegistrar::$fields = [];
+        FieldsRegistrar::reset();
     }
 
     public function testSaveFieldRequiresAuthorization(): void
@@ -224,7 +226,7 @@ class PostMetaManagerTest extends TestCase
         $this->assertSame($manager, $field->manager);
         $this->assertSame([], $this->fieldsOf(new PostMetaManager('none', 'None', null, 'attachment')));
         unregister_meta_key('post', 'wpu_page_field', 'page');
-        FieldsRegistrar::$fields = [];
+        FieldsRegistrar::reset();
     }
 
     public function testAddHooksSetsTheRequest(): void
@@ -239,7 +241,14 @@ class PostMetaManagerTest extends TestCase
 
     public function testMetaBoxUsesTheGivenContextAndPriority(): void
     {
-        $manager = new PostMetaManager('sidebar', 'Sidebar', ['subtitle' => $this->field], 'post', 'side', 'low');
+        $manager = new PostMetaManager(
+            'sidebar',
+            'Sidebar',
+            ['subtitle' => $this->field],
+            PostMetaManager::OBJECT_TYPE,
+            MetaBoxContext::SIDE,
+            MetaBoxPriority::LOW
+        );
         (new \ReflectionMethod(PostMetaManager::class, 'addMetaBox'))->invoke($manager, get_post($this->postId));
 
         $this->assertIsArray($GLOBALS['wp_meta_boxes']['post']['side']['low']['sidebar'] ?? null);

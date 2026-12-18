@@ -29,6 +29,13 @@ class TermMetaManager extends AbstractHookProvider implements HttpFoundationRequ
 
     use HttpFoundationRequestTrait;
 
+    /**
+     * The capability each field needs, checked against the term and the meta key.
+     */
+    public const string CAPABILITY = 'edit_term_meta';
+
+    public const string DEFAULT_TAXONOMY = 'category';
+
     public const string OBJECT_TYPE = 'term';
 
     protected int $term_id = 0;
@@ -37,14 +44,14 @@ class TermMetaManager extends AbstractHookProvider implements HttpFoundationRequ
      * TermMetaManager constructor.
      * @param string $id Unique ID, also the nonce's name and action.
      * @param string $title Shown as the field group's heading on the Edit form.
-     * @param AbstractField[] $fields Keyed by field ID.
+     * @param array<string, AbstractField> $fields Keyed by field ID.
      * @param string $taxonomy
      */
     public function __construct(
         protected string $id,
         protected string $title,
         protected array $fields = [],
-        protected string $taxonomy = 'category'
+        protected string $taxonomy = self::DEFAULT_TAXONOMY
     ) {
     }
 
@@ -83,7 +90,7 @@ class TermMetaManager extends AbstractHookProvider implements HttpFoundationRequ
 
     public function authorization(AbstractField $field): bool
     {
-        return current_user_can('edit_term_meta', $this->term_id, $field->getId());
+        return current_user_can(self::CAPABILITY, $this->term_id, $field->getId());
     }
 
     public function saveField(AbstractField $field): void

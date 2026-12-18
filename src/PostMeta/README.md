@@ -15,6 +15,8 @@ namespace MyPlugin\Meta;
 use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
 use TheFrosty\WpUtilities\PostMeta\Fields\Checkbox;
 use TheFrosty\WpUtilities\PostMeta\FieldsRegistrar;
+use TheFrosty\WpUtilities\PostMeta\MetaBoxContext;
+use TheFrosty\WpUtilities\PostMeta\MetaBoxPriority;
 use TheFrosty\WpUtilities\PostMeta\PostMetaManager;
 
 class Featured extends AbstractHookProvider
@@ -41,7 +43,14 @@ class Featured extends AbstractHookProvider
             'single' => true,
         ], self::POST_TYPE);
 
-        $manager = new PostMetaManager(self::BOX_ID, 'Featured', [], self::POST_TYPE, 'side', 'low');
+        $manager = new PostMetaManager(
+            self::BOX_ID,
+            'Featured',
+            [],
+            self::POST_TYPE,
+            MetaBoxContext::SIDE,
+            MetaBoxPriority::LOW
+        );
         $manager->addField(self::META_KEY, self::POST_TYPE);
         $manager->addHooks();
     }
@@ -106,7 +115,7 @@ as core's own fields are. Both examples are registered and checked by `tests/uni
 | Piece | Purpose |
 |---|---|
 | `FieldsRegistrar::add($args, $type, $object_type = 'post')` | Registers the meta key with `register_meta()` for the post type or taxonomy `$type`, and keeps a field instance for it. Validates the args, and throws `ValidationException` when they're wrong. |
-| `PostMetaManager($id, $title, $fields, $post_type, $context, $priority)` | Adds a meta box (`add_meta_box()`'s `$context` and `$priority`, defaulting to `'advanced'` and `'default'`) and saves its fields on `save_post_{$post_type}`. |
+| `PostMetaManager($id, $title, $fields, $post_type, $context, $priority)` | Adds a meta box and saves its fields on `save_post_{$post_type}`. `$context` is a `MetaBoxContext` (default `ADVANCED`) and `$priority` a `MetaBoxPriority` (default `DEFAULT`): `add_meta_box()`'s own values. |
 | `TermMetaManager($id, $title, $fields, $taxonomy)` | Renders fields on `{$taxonomy}_add_form_fields` and `{$taxonomy}_edit_form_fields`, and saves them on `created_{$taxonomy}` and `edited_{$taxonomy}`. |
 | `addField($id, …)` | Picks up a field registered with `FieldsRegistrar::add()`. Fields can also be passed to the constructor, keyed by ID. A `PostMetaManager` with `null` fields takes every field registered for its post type. |
 
@@ -125,10 +134,10 @@ Everything `register_meta()` takes, plus:
 | `id` | (required) | The meta key, and the field's `name` attribute. Start it with `_` to keep it out of the Custom Fields box. |
 | `field` | `Fields\Text::class` | The field class. |
 | `label` | `''` | Shown next to the field. |
-| `type` | `'string'` | One of `FieldsRegistrar::META_TYPES`. |
+| `type` | `FieldsRegistrar::DEFAULT_META_TYPE` (`'string'`) | One of `FieldsRegistrar::META_TYPES`. |
 | `single` | `false` | Use `true` for one value per object. |
 | `default` | `''` | What `get_post_meta()` / `get_term_meta()` return before a value is saved (needs `single`). |
-| `sanitize_callback` | `'sanitize_text_field'` | Runs on every write, including REST. |
+| `sanitize_callback` | `FieldsRegistrar::DEFAULT_SANITIZE_CALLBACK` (`'sanitize_text_field'`) | Runs on every write, including REST. |
 | `auth_callback` | `null` | Who may edit the meta. **Required for keys starting with `_`:** WordPress treats them as protected and denies edits without it, the managers' saves included. |
 | `show_in_rest` | `false` | Expose the meta in the REST API. |
 | `option_value` | `'yes'` | `Checkbox` only: the value saved when it's checked. |
@@ -144,7 +153,8 @@ Everything `register_meta()` takes, plus:
 
 - **Only from the form:** a manager saves only when its nonce (named and keyed by its `$id`) was submitted, so Quick
   Edit, REST and `wp_update_post()` / `wp_update_term()` calls leave the fields alone.
-- **Per field:** each field is saved only when `authorization()` passes: `edit_post_meta` or `edit_term_meta` for the
+- **Per field:** each field is saved only when `authorization()` passes: the manager's `CAPABILITY` (`edit_post_meta`
+  or `edit_term_meta`) for the
   key, which runs its `auth_callback`.
 - **Missing fields:** a field left out of the submitted form keeps its stored value, unless it has a value for that.
   Browsers don't send unchecked boxes, so `Checkbox` saves `''`.
@@ -169,7 +179,7 @@ class Textarea extends AbstractField
         );
     }
 
-    public function sanitize($value): string
+    public function sanitize(mixed $value): string
     {
         return is_scalar($value) ? sanitize_textarea_field((string)$value) : '';
     }

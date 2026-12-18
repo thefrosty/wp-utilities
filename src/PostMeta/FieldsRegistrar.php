@@ -29,21 +29,32 @@ class FieldsRegistrar implements ValidatorInterface
      */
     public const array META_TYPES = ['string', 'boolean', 'integer', 'number', 'array', 'object'];
 
-    public static array $fields;
+    public const string DEFAULT_META_TYPE = 'string';
+
+    public const string DEFAULT_SANITIZE_CALLBACK = 'sanitize_text_field';
+
+    /**
+     * Fields by object type, then post type or taxonomy, then ID. Use get(), all() and reset() rather than this.
+     * @var array<string, array<string, array<string, AbstractField>>>
+     */
+    public static array $fields = [];
 
     /**
      * Field registration.
      * @param array $args Data used to describe the meta key when registered. See
      *  {@see register_meta()} for a list of supported arguments.
-     * @param string $type The post type, or the taxonomy when the object type is "term". If left empty, the meta key will be registered
-     *     on the entire object type. Default empty.
+     * @param string $type The post type, or the taxonomy when the object type is "term". If left empty, the meta key
+     *     will be registered on the entire object type. Default empty.
      * @type string $type The type of data associated with this meta key.
      * @param string $object_type Type of object metadata is for. Accepts 'blog', 'post', 'comment', 'term',
      *  'user', or any other object type with an associated meta table.
      * @throws \TheFrosty\WpUtilities\Exceptions\ValidationException
      */
-    public static function add(array $args, string $type, string $object_type = 'post'): void
-    {
+    public static function add(
+        array $args,
+        string $type,
+        string $object_type = AbstractManager::OBJECT_TYPE
+    ): void {
         $defaults = [
             'auth_callback' => null,
             'default' => '',
@@ -53,9 +64,9 @@ class FieldsRegistrar implements ValidatorInterface
             'label' => '',
             'object_type' => $object_type,
             'single' => false,
-            'sanitize_callback' => 'sanitize_text_field',
+            'sanitize_callback' => self::DEFAULT_SANITIZE_CALLBACK,
             'show_in_rest' => false,
-            'type' => 'string', // See self::META_TYPES.
+            'type' => self::DEFAULT_META_TYPE, // See self::META_TYPES.
             'types' => [$type], // Post Types (post, page, user, etc.) this field applies to.
             'revisions_enabled' => false,
         ];
@@ -64,14 +75,30 @@ class FieldsRegistrar implements ValidatorInterface
         self::register($args);
     }
 
+    /**
+     * Every field for an object type, keyed by post type or taxonomy, then ID.
+     * @param string $object_type
+     * @return array<string, array<string, AbstractField>>|null
+     */
     public static function all(string $object_type): ?array
     {
         return self::$fields[$object_type] ?? null;
     }
 
-    public static function get(string $id, string $type, string $object_type = 'post'): ?AbstractField
-    {
+    public static function get(
+        string $id,
+        string $type,
+        string $object_type = AbstractManager::OBJECT_TYPE
+    ): ?AbstractField {
         return self::$fields[$object_type][$type][$id] ?? null;
+    }
+
+    /**
+     * Forget every field (the registered meta keys stay registered with WordPress).
+     */
+    public static function reset(): void
+    {
+        self::$fields = [];
     }
 
     /**

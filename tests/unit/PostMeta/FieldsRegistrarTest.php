@@ -37,7 +37,7 @@ class FieldsRegistrarTest extends TestCase
 {
     protected function tearDown(): void
     {
-        FieldsRegistrar::$fields = [];
+        FieldsRegistrar::reset();
         parent::tearDown();
     }
 

@@ -78,7 +78,7 @@ abstract class AbstractField extends BaseModel implements Field, Render
         return $this->manager->authorization($this);
     }
 
-    public function sanitize($value): mixed
+    public function sanitize(mixed $value): mixed
     {
         return $value;
     }
