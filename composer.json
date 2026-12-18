@@ -51,12 +51,10 @@
     "yoast/phpunit-polyfills": "^4.0"
   },
   "suggest": {
-    "htmlburger/carbon-fields": "WordPress Custom Fields Library.",
     "illuminate/encryption": "Laravel level encryption & decryption.",
     "jjgrainger/posttypes": "Fluent post type & taxonomy registration. No longer used by AbstractPostType/AbstractTaxonomy (v4); require it directly if you use its API.",
     "php-di/php-di": "PSR-11 container with autowiring; PluginFactory uses it by default when installed.",
     "pimple/pimple": "Simple PSR-11 container; PluginFactory falls back to it when PHP-DI is not installed.",
-    "yahnis-elsts/plugin-update-checker": "A custom update checker for WordPress plugins."
   },
   "autoload": {
     "files": [
