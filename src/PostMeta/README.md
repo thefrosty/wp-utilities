@@ -137,6 +137,7 @@ Everything `register_meta()` takes, plus:
 | `auth_callback` | The object's capability, for `_` keys | Who may edit the meta. A key starting with `_` is protected: WordPress denies every edit of it without an `auth_callback`, so one is added that checks the object's own capability (`FieldsRegistrar::AUTH_CAPABILITIES`: `edit_post`, `edit_term`, `edit_comment` or `edit_user`). Other keys keep WordPress's default, where the object's edit capability decides. |
 | `show_in_rest` | `false` | Expose the meta in the REST API. |
 | `option_value` | `'yes'` | `Checkbox` only: the value saved when it's checked. |
+| `options` | `[]` | `Select` only: the options, as `value => label`. Give a `default` that's one of them. |
 
 ## Fields
 
@@ -144,6 +145,7 @@ Everything `register_meta()` takes, plus:
 |---|---|---|
 | `Fields\Text` | `<input type="text">` | The value through `sanitize_text_field()`. |
 | `Fields\Checkbox` | `<input type="checkbox">` | Its option value when checked, `Checkbox::UNCHECKED` (`''`) when not. |
+| `Fields\Select` | `<select>` of its `options` | The chosen option's value. Anything that isn't an option saves the field's `default`. |
 
 ## Saving
 
