@@ -29,9 +29,7 @@ class Featured extends AbstractHookProvider
 
     protected function register(): void
     {
-        $can_edit = static fn(bool $allowed, string $key, int $id): bool => current_user_can('edit_post', $id);
         FieldsRegistrar::add([
-            'auth_callback' => $can_edit,
             'default' => Checkbox::UNCHECKED,
             'field' => Checkbox::class,
             'id' => self::META_KEY,

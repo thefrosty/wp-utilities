@@ -27,9 +27,7 @@ class Spotlight extends AbstractHookProvider
 
     protected function register(): void
     {
-        $can_edit = static fn(bool $allowed, string $key, int $id): bool => current_user_can('edit_term', $id);
         FieldsRegistrar::add([
-            'auth_callback' => $can_edit,
             'field' => Checkbox::class,
             'id' => self::META_KEY,
             'label' => 'Spotlight this category',

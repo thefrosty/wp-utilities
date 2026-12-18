@@ -113,14 +113,14 @@ class TermMetaManager extends AbstractHookProvider implements HttpFoundationRequ
     }
 
     /**
-     * The stored value, or an empty string on the Add form, where there's no term yet.
+     * The stored value, or the field's default on the Add form, where there's no term yet.
      * @param string $field_name
      * @return mixed
      */
     public function value(string $field_name): mixed
     {
         if ($this->term_id === 0) {
-            return '';
+            return ($this->fields[$field_name] ?? null)?->getDefault() ?? '';
         }
 
         return get_term_meta($this->term_id, $field_name, true);

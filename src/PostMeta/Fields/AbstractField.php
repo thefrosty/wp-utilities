@@ -16,6 +16,8 @@ abstract class AbstractField extends BaseModel implements Field, Render
 
     public MetaManagerInterface $manager;
 
+    protected mixed $default = '';
+
     protected string $id;
 
     protected string $label;
@@ -23,6 +25,20 @@ abstract class AbstractField extends BaseModel implements Field, Render
     protected string $object_type = '';
 
     protected string $type = '';
+
+    /**
+     * The registered default: what's shown where nothing is stored yet, such as a taxonomy's Add form.
+     * @return mixed
+     */
+    public function getDefault(): mixed
+    {
+        return $this->default;
+    }
+
+    public function setDefault(mixed $default): void
+    {
+        $this->default = $default;
+    }
 
     public function getId(): string
     {

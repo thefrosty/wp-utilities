@@ -13,6 +13,8 @@ use TheFrosty\WpUtilities\Api\ValidationRules\IsCallable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
 use TheFrosty\WpUtilities\PostMeta\Fields\AbstractField;
 use TheFrosty\WpUtilities\PostMeta\Fields\Text;
+use function current_user_can;
+use function is_protected_meta;
 use function register_meta;
 
 /**
@@ -28,6 +30,16 @@ class FieldsRegistrar implements ValidatorInterface
      * The meta types register_meta() supports.
      */
     public const array META_TYPES = ['string', 'boolean', 'integer', 'number', 'array', 'object'];
+
+    /**
+     * The capability a protected meta key's default `auth_callback` checks, by object type, against the object.
+     */
+    public const array AUTH_CAPABILITIES = [
+        'comment' => 'edit_comment',
+        'post' => 'edit_post',
+        'term' => 'edit_term',
+        'user' => 'edit_user',
+    ];
 
     public const string DEFAULT_META_TYPE = 'string';
 
@@ -72,6 +84,7 @@ class FieldsRegistrar implements ValidatorInterface
         ];
         $args = wp_parse_args($args, $defaults);
         self::validate($args);
+        $args['auth_callback'] ??= self::defaultAuthCallback($args['id'], $object_type);
         self::register($args);
     }
 
@@ -116,6 +129,23 @@ class FieldsRegistrar implements ValidatorInterface
             new Rules\Key('type', new Rules\In(self::META_TYPES, true)),
             new Rules\Key('types', new IsArray())
         );
+    }
+
+    /**
+     * A protected key (starting with "_") with no `auth_callback` can't be edited at all: WordPress denies it. Give it
+     * one that checks the object's own capability ({@see self::AUTH_CAPABILITIES}), so the managers can save it.
+     * @param string $meta_key
+     * @param string $object_type
+     * @return callable|null Null for an unprotected key, or an object type without a known capability.
+     */
+    protected static function defaultAuthCallback(string $meta_key, string $object_type): ?callable
+    {
+        $capability = self::AUTH_CAPABILITIES[$object_type] ?? null;
+        if ($capability === null || !is_protected_meta($meta_key, $object_type)) {
+            return null;
+        }
+
+        return static fn(bool $allowed, string $key, int $object_id): bool => current_user_can($capability, $object_id);
     }
 
     /**
