@@ -56,6 +56,7 @@ class AbstractFieldTest extends TestCase
         $this->assertSame('Abstract', $field->getLabel());
         $this->assertSame('post', $field->getType());
         $this->assertSame(['raw'], $field->sanitize(['raw']), 'The base field does not alter values.');
+        $this->assertNull($field->valueWhenMissing(), 'The base field keeps its value when left out of a form.');
         $this->assertTrue($field->authorization());
 
         $manager->getRequest()->request->set('wpu_abstract', 'Saved through the field');

@@ -62,6 +62,15 @@ abstract class AbstractField extends BaseModel implements Field, Render
         return $value;
     }
 
+    /**
+     * The value to save when a submitted form leaves this field out: null keeps the stored value.
+     * @return mixed
+     */
+    public function valueWhenMissing(): mixed
+    {
+        return null;
+    }
+
     public function value(): mixed
     {
         return $this->manager->value($this->id);
