@@ -22,21 +22,22 @@ abstract class AbstractManager extends AbstractHookProvider implements HttpFound
 
     /**
      * AbstractManager constructor.
-     * @param array|null $fields
-     * @param string $type
+     * @param array|null $fields Keyed by field ID. Null takes every field registered for the post type.
+     * @param string $type The post type.
      */
     public function __construct(protected ?array $fields = null, protected string $type = 'post')
     {
-        $this->fields ??= FieldsRegistrar::all($type);
+        $this->fields ??= FieldsRegistrar::all('post')[$type] ?? [];
     }
 
     public function addHooks(): void
     {
-        // Verify we have fields, and the current type is supported (@todo add additional type support).
-        if (empty($this->fields) || $this->type !== 'post') {
+        if (empty($this->fields)) {
             return;
         }
 
+        // Plugins set the request for the providers they add; a manager created later (on init, say) sets its own.
+        $this->setRequest();
         $this->addAction("add_meta_boxes_$this->type", [$this, 'addMetaBox']);
         $this->addAction("save_post_$this->type", [$this, 'save'], 10, 2);
     }

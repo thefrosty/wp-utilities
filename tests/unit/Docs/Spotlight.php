@@ -38,7 +38,6 @@ class Spotlight extends AbstractHookProvider
 
         $manager = new TermMetaManager(self::BOX_ID, 'Spotlight', [], self::TAXONOMY);
         $manager->addField(self::META_KEY);
-        $manager->setRequest();
         $manager->addHooks();
     }
 }

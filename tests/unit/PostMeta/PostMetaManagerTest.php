@@ -199,6 +199,44 @@ class PostMetaManagerTest extends TestCase
         $this->assertStringContainsString('value="Rendered value"', $html);
     }
 
+    public function testConstructorFieldsGetTheManager(): void
+    {
+        $field = new Text(['id' => 'byline', 'label' => 'Byline']);
+        $manager = new PostMetaManager('byline_box', 'Byline', ['byline' => $field]);
+
+        $this->assertSame($manager, $field->manager);
+    }
+
+    public function testNullFieldsTakeTheFieldsRegisteredForThePostType(): void
+    {
+        FieldsRegistrar::add([
+            'id' => 'wpu_page_field',
+            'field' => Text::class,
+            'single' => true,
+            'type' => 'string',
+            'types' => ['page'],
+        ], 'page');
+
+        $manager = new PostMetaManager('page_box', 'Page', null, 'page');
+        $field = $this->fieldsOf($manager)['wpu_page_field'] ?? null;
+
+        $this->assertInstanceOf(Text::class, $field);
+        $this->assertSame($manager, $field->manager);
+        $this->assertSame([], $this->fieldsOf(new PostMetaManager('none', 'None', null, 'attachment')));
+        unregister_meta_key('post', 'wpu_page_field', 'page');
+        FieldsRegistrar::$fields = [];
+    }
+
+    public function testAddHooksSetsTheRequest(): void
+    {
+        (new ReflectionProperty(AbstractManager::class, 'request'))->setValue(null, null);
+        $this->manager->addHooks();
+
+        $this->assertNotNull($this->manager->getRequest());
+        remove_all_actions('add_meta_boxes_post');
+        remove_all_actions('save_post_post');
+    }
+
     public function testMetaBoxUsesTheGivenContextAndPriority(): void
     {
         $manager = new PostMetaManager('sidebar', 'Sidebar', ['subtitle' => $this->field], 'post', 'side', 'low');
@@ -209,7 +247,12 @@ class PostMetaManagerTest extends TestCase
 
     private function fields(): array
     {
-        return (new ReflectionProperty(PostMetaManager::class, 'fields'))->getValue($this->manager);
+        return $this->fieldsOf($this->manager);
+    }
+
+    private function fieldsOf(PostMetaManager $manager): array
+    {
+        return (new ReflectionProperty(PostMetaManager::class, 'fields'))->getValue($manager);
     }
 
     private function setPost(WP_Post $post): void

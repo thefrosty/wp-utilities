@@ -56,6 +56,8 @@ class FieldsRegistrarTest extends TestCase
         $field = FieldsRegistrar::get('subtitle', 'post');
         $this->assertInstanceOf(Text::class, $field);
         $this->assertSame('subtitle', $field->getId());
+        $this->assertSame('post', $field->getObjectType());
+        $this->assertSame('string', $field->getType(), 'The data type no longer overwrites the object type.');
         $this->assertArrayHasKey('subtitle', FieldsRegistrar::all('post')['post']);
         $this->assertTrue(registered_meta_key_exists('post', 'subtitle', 'post'));
     }

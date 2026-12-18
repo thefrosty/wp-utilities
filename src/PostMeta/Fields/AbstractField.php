@@ -20,7 +20,9 @@ abstract class AbstractField extends BaseModel implements Field, Render
 
     protected string $label;
 
-    protected string $object_type;
+    protected string $object_type = '';
+
+    protected string $type = '';
 
     public function getId(): string
     {
@@ -42,14 +44,33 @@ abstract class AbstractField extends BaseModel implements Field, Render
         $this->label = $label;
     }
 
-    public function getType(): string
+    /**
+     * The object type the meta is for ('post', 'term', …), as FieldsRegistrar::add() registers it.
+     * @return string
+     */
+    public function getObjectType(): string
     {
         return $this->object_type;
     }
 
+    public function setObjectType(string $object_type): void
+    {
+        $this->object_type = $object_type;
+    }
+
+    /**
+     * The meta's data type ('string', 'boolean', …; see FieldsRegistrar::META_TYPES).
+     * Before 4.8 this returned the object type, which the registrar's "type" arg then overwrote.
+     * @return string
+     */
+    public function getType(): string
+    {
+        return $this->type;
+    }
+
     public function setType(string $type): void
     {
-        $this->object_type = $type;
+        $this->type = $type;
     }
 
     public function authorization(): bool

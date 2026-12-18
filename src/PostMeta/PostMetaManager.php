@@ -42,6 +42,11 @@ class PostMetaManager extends AbstractManager implements MetaManagerInterface
         protected string $priority = 'default'
     ) {
         parent::__construct($fields, $type);
+        foreach ($this->fields as $field) {
+            if ($field instanceof AbstractField) {
+                $field->manager = $this;
+            }
+        }
     }
 
     /**

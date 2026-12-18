@@ -46,7 +46,8 @@ class AbstractFieldTest extends TestCase
             {
             }
         };
-        $field->setType('post');
+        $field->setType('string');
+        $field->setObjectType('post');
         $manager = new PostMetaManager('wpu_box', 'Box', ['wpu_abstract' => $field]);
         $manager->setRequest();
         (new ReflectionProperty(PostMetaManager::class, 'post'))->setValue($manager, get_post($post_id));
@@ -54,7 +55,8 @@ class AbstractFieldTest extends TestCase
 
         $this->assertSame('wpu_abstract', $field->getId());
         $this->assertSame('Abstract', $field->getLabel());
-        $this->assertSame('post', $field->getType());
+        $this->assertSame('string', $field->getType());
+        $this->assertSame('post', $field->getObjectType());
         $this->assertSame(['raw'], $field->sanitize(['raw']), 'The base field does not alter values.');
         $this->assertNull($field->valueWhenMissing(), 'The base field keeps its value when left out of a form.');
         $this->assertTrue($field->authorization());
