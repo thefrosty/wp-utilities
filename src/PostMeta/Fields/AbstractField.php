@@ -20,7 +20,7 @@ abstract class AbstractField extends BaseModel implements Field, Render
 
     protected string $id;
 
-    protected string $label;
+    protected string $label = '';
 
     protected string $object_type = '';
 

@@ -56,6 +56,11 @@ class AbstractFieldTest extends TestCase
         $this->assertSame('wpu_abstract', $field->getId());
         $this->assertSame('Abstract', $field->getLabel());
         $this->assertSame('', $field->getDefault());
+        $this->assertSame('', new class (['id' => 'unlabelled']) extends AbstractField {
+            public function render(): void
+            {
+            }
+        }->getLabel(), 'A field without a label renders without one.');
         $field->setDefault('yes');
         $this->assertSame('yes', $field->getDefault());
         $this->assertSame('string', $field->getType());
