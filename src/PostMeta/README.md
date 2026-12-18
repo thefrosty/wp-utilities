@@ -1,0 +1,179 @@
+# Post & term meta
+
+`TheFrosty\WpUtilities\PostMeta` registers meta keys with WordPress' own `register_meta()`, and renders and saves them
+as fields: in a meta box on the post editor (`PostMetaManager`), or on a taxonomy's Add and Edit term forms
+(`TermMetaManager`). There's no JavaScript or CSS to load, and the values are ordinary meta, read with
+`get_post_meta()` and `get_term_meta()`.
+
+## Quick start
+
+### A checkbox in the post editor's sidebar
+
+```php
+namespace MyPlugin\Meta;
+
+use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
+use TheFrosty\WpUtilities\PostMeta\Fields\Checkbox;
+use TheFrosty\WpUtilities\PostMeta\FieldsRegistrar;
+use TheFrosty\WpUtilities\PostMeta\PostMetaManager;
+
+class Featured extends AbstractHookProvider
+{
+    public const string BOX_ID = 'my_plugin_featured';
+    public const string META_KEY = '_my_plugin_featured';
+    public const string POST_TYPE = 'post';
+
+    public function addHooks(): void
+    {
+        $this->addAction('init', [$this, 'register']);
+    }
+
+    protected function register(): void
+    {
+        $can_edit = static fn(bool $allowed, string $key, int $id): bool => current_user_can('edit_post', $id);
+        FieldsRegistrar::add([
+            'auth_callback' => $can_edit,
+            'default' => Checkbox::UNCHECKED,
+            'field' => Checkbox::class,
+            'id' => self::META_KEY,
+            'label' => 'Feature this post',
+            'show_in_rest' => true,
+            'single' => true,
+        ], self::POST_TYPE);
+
+        $manager = new PostMetaManager(self::BOX_ID, 'Featured', [], self::POST_TYPE, 'side', 'low');
+        $manager->addField(self::META_KEY, self::POST_TYPE);
+        $manager->setRequest();
+        $manager->addHooks();
+    }
+}
+```
+
+```php
+PluginFactory::create('my-plugin')
+    ->add(new \MyPlugin\Meta\Featured())
+    ->initialize();
+
+// Checked boxes store their option value ("yes" by default), unchecked ones an empty string.
+$featured = get_post_meta($post_id, Featured::META_KEY, true) === Checkbox::DEFAULT_OPTION_VALUE;
+```
+
+### A checkbox on the category forms
+
+The same steps, with the `term` object type and a `TermMetaManager`:
+
+```php
+namespace MyPlugin\Meta;
+
+use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
+use TheFrosty\WpUtilities\PostMeta\Fields\Checkbox;
+use TheFrosty\WpUtilities\PostMeta\FieldsRegistrar;
+use TheFrosty\WpUtilities\PostMeta\TermMetaManager;
+
+class Spotlight extends AbstractHookProvider
+{
+    public const string BOX_ID = 'my_plugin_spotlight';
+    public const string META_KEY = '_my_plugin_spotlight';
+    public const string TAXONOMY = 'category';
+
+    public function addHooks(): void
+    {
+        $this->addAction('init', [$this, 'register']);
+    }
+
+    protected function register(): void
+    {
+        $can_edit = static fn(bool $allowed, string $key, int $id): bool => current_user_can('edit_term', $id);
+        FieldsRegistrar::add([
+            'auth_callback' => $can_edit,
+            'field' => Checkbox::class,
+            'id' => self::META_KEY,
+            'label' => 'Spotlight this category',
+            'single' => true,
+        ], self::TAXONOMY, TermMetaManager::OBJECT_TYPE);
+
+        $manager = new TermMetaManager(self::BOX_ID, 'Spotlight', [], self::TAXONOMY);
+        $manager->addField(self::META_KEY);
+        $manager->setRequest();
+        $manager->addHooks();
+    }
+}
+```
+
+The Add form shows the fields in a `div.form-field`, and the Edit form in a table row headed by the manager's title,
+as core's own fields are. Both examples are registered and checked by `tests/unit/Docs/PostMetaReadmeTest.php`.
+
+## How it fits together
+
+| Piece | Purpose |
+|---|---|
+| `FieldsRegistrar::add($args, $type, $object_type = 'post')` | Registers the meta key with `register_meta()` for the post type or taxonomy `$type`, and keeps a field instance for it. Validates the args, and throws `ValidationException` when they're wrong. |
+| `PostMetaManager($id, $title, $fields, $post_type, $context, $priority)` | Adds a meta box (`add_meta_box()`'s `$context` and `$priority`, defaulting to `'advanced'` and `'default'`) and saves its fields on `save_post_{$post_type}`. |
+| `TermMetaManager($id, $title, $fields, $taxonomy)` | Renders fields on `{$taxonomy}_add_form_fields` and `{$taxonomy}_edit_form_fields`, and saves them on `created_{$taxonomy}` and `edited_{$taxonomy}`. |
+| `addField($id, …)` | Picks up a field registered with `FieldsRegistrar::add()`. Fields can also be passed to the constructor, keyed by ID: then set each field's `manager` yourself. |
+| `setRequest()` | The managers read the submitted form from a Symfony `Request`. Plugins set it for the hook providers they add; a manager you create yourself, as above, needs this call. |
+
+Register on `init` (or earlier): the meta has to exist before WordPress reads it, and the managers' hooks fire later
+in the admin.
+
+### Field args
+
+Everything `register_meta()` takes, plus:
+
+| Arg | Default | |
+|---|---|---|
+| `id` | (required) | The meta key, and the field's `name` attribute. Start it with `_` to keep it out of the Custom Fields box. |
+| `field` | `Fields\Text::class` | The field class. |
+| `label` | `''` | Shown next to the field. |
+| `type` | `'string'` | One of `FieldsRegistrar::META_TYPES`. |
+| `single` | `false` | Use `true` for one value per object. |
+| `default` | `''` | What `get_post_meta()` / `get_term_meta()` return before a value is saved (needs `single`). |
+| `sanitize_callback` | `'sanitize_text_field'` | Runs on every write, including REST. |
+| `auth_callback` | `null` | Who may edit the meta. **Required for keys starting with `_`:** WordPress treats them as protected and denies edits without it, the managers' saves included. |
+| `show_in_rest` | `false` | Expose the meta in the REST API. |
+| `option_value` | `'yes'` | `Checkbox` only: the value saved when it's checked. |
+
+## Fields
+
+| Field | Renders | Saves |
+|---|---|---|
+| `Fields\Text` | `<input type="text">` | The value through `sanitize_text_field()`. |
+| `Fields\Checkbox` | `<input type="checkbox">` | Its option value when checked, `Checkbox::UNCHECKED` (`''`) when not. |
+
+## Saving
+
+- **Only from the form:** a manager saves only when its nonce (named and keyed by its `$id`) was submitted, so Quick
+  Edit, REST and `wp_update_post()` / `wp_update_term()` calls leave the fields alone.
+- **Per field:** each field is saved only when `authorization()` passes: `edit_post_meta` or `edit_term_meta` for the
+  key, which runs its `auth_callback`.
+- **Missing fields:** a field left out of the submitted form keeps its stored value, unless it has a value for that.
+  Browsers don't send unchecked boxes, so `Checkbox` saves `''`.
+
+## Adding a field type
+
+Extend `Fields\AbstractField` and implement `render()`. Override `sanitize()` to clean the submitted value, and
+`valueWhenMissing()` when a missing value means something (it returns `null`, keep the stored value, by default).
+
+```php
+use TheFrosty\WpUtilities\PostMeta\Fields\AbstractField;
+
+class Textarea extends AbstractField
+{
+    public function render(): void
+    {
+        printf(
+            '<label><span class="field-title">%1$s</span><textarea name="%2$s">%3$s</textarea></label>',
+            esc_html($this->getLabel()),
+            esc_attr($this->getId()),
+            esc_textarea((string)$this->value())
+        );
+    }
+
+    public function sanitize($value): string
+    {
+        return is_scalar($value) ? sanitize_textarea_field((string)$value) : '';
+    }
+}
+```
+
+`$this->value()` reads the stored value through the field's manager, so the same class works on posts and terms.
