@@ -32,9 +32,7 @@ class Featured extends AbstractHookProvider
 
     protected function register(): void
     {
-        $can_edit = static fn(bool $allowed, string $key, int $id): bool => current_user_can('edit_post', $id);
         FieldsRegistrar::add([
-            'auth_callback' => $can_edit,
             'default' => Checkbox::UNCHECKED,
             'field' => Checkbox::class,
             'id' => self::META_KEY,
@@ -91,9 +89,7 @@ class Spotlight extends AbstractHookProvider
 
     protected function register(): void
     {
-        $can_edit = static fn(bool $allowed, string $key, int $id): bool => current_user_can('edit_term', $id);
         FieldsRegistrar::add([
-            'auth_callback' => $can_edit,
             'field' => Checkbox::class,
             'id' => self::META_KEY,
             'label' => 'Spotlight this category',
@@ -136,9 +132,9 @@ Everything `register_meta()` takes, plus:
 | `label` | `''` | Shown next to the field. |
 | `type` | `FieldsRegistrar::DEFAULT_META_TYPE` (`'string'`) | One of `FieldsRegistrar::META_TYPES`. |
 | `single` | `false` | Use `true` for one value per object. |
-| `default` | `''` | What `get_post_meta()` / `get_term_meta()` return before a value is saved (needs `single`). |
+| `default` | `''` | What `get_post_meta()` / `get_term_meta()` return before a value is saved (needs `single`), and what a taxonomy's Add form shows. |
 | `sanitize_callback` | `FieldsRegistrar::DEFAULT_SANITIZE_CALLBACK` (`'sanitize_text_field'`) | Runs on every write, including REST. |
-| `auth_callback` | `null` | Who may edit the meta. **Required for keys starting with `_`:** WordPress treats them as protected and denies edits without it, the managers' saves included. |
+| `auth_callback` | The object's capability, for `_` keys | Who may edit the meta. A key starting with `_` is protected: WordPress denies every edit of it without an `auth_callback`, so one is added that checks the object's own capability (`FieldsRegistrar::AUTH_CAPABILITIES`: `edit_post`, `edit_term`, `edit_comment` or `edit_user`). Other keys keep WordPress's default, where the object's edit capability decides. |
 | `show_in_rest` | `false` | Expose the meta in the REST API. |
 | `option_value` | `'yes'` | `Checkbox` only: the value saved when it's checked. |
 

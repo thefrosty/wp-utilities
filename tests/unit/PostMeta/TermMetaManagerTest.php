@@ -108,6 +108,19 @@ class TermMetaManagerTest extends TestCase
         $this->assertStringNotContainsString("checked='checked'", $html);
     }
 
+    public function testRenderAddFormShowsTheFieldsDefault(): void
+    {
+        $this->checkbox->setDefault(Checkbox::DEFAULT_OPTION_VALUE);
+
+        ob_start();
+        (new ReflectionMethod(TermMetaManager::class, 'renderAddForm'))->invoke($this->manager);
+        $html = (string)ob_get_clean();
+
+        $this->assertStringContainsString("checked='checked'", $html);
+        $this->assertSame(Checkbox::DEFAULT_OPTION_VALUE, $this->manager->value('hidden'));
+        $this->assertSame('', $this->manager->value('unknown'));
+    }
+
     public function testRenderEditFormShowsTheStoredValue(): void
     {
         update_term_meta($this->termId, 'hidden', Checkbox::DEFAULT_OPTION_VALUE);

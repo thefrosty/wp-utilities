@@ -112,6 +112,47 @@ class FieldsRegistrarTest extends TestCase
         unregister_meta_key('term', 'wpu_term_flag', 'category');
     }
 
+    public function testProtectedKeysGetAnAuthCallbackForTheObjectsCapability(): void
+    {
+        FieldsRegistrar::add(['id' => '_wpu_protected', 'single' => true], 'post');
+        FieldsRegistrar::add(['id' => '_wpu_term_protected', 'single' => true], 'category', 'term');
+        $post_id = wp_insert_post(['post_title' => __FUNCTION__, 'post_status' => 'publish']);
+        $term_id = (int)wp_insert_term(__FUNCTION__, 'category')['term_id'];
+
+        $this->assertIsCallable(get_registered_meta_keys('post', 'post')['_wpu_protected']['auth_callback'] ?? null);
+        wp_set_current_user(1);
+        $this->assertTrue(current_user_can('edit_post_meta', $post_id, '_wpu_protected'));
+        $this->assertTrue(current_user_can('edit_term_meta', $term_id, '_wpu_term_protected'));
+        wp_set_current_user(0);
+        $this->assertFalse(current_user_can('edit_post_meta', $post_id, '_wpu_protected'));
+
+        unregister_meta_key('post', '_wpu_protected', 'post');
+        unregister_meta_key('term', '_wpu_term_protected', 'category');
+        wp_delete_post($post_id, true);
+        wp_delete_term($term_id, 'category');
+    }
+
+    public function testOtherKeysKeepTheirAuthCallback(): void
+    {
+        $own = static fn(): bool => false;
+        FieldsRegistrar::add(['id' => 'wpu_public', 'single' => true], 'post');
+        FieldsRegistrar::add(['id' => '_wpu_own_auth', 'auth_callback' => $own, 'single' => true], 'post');
+        FieldsRegistrar::add(['id' => '_wpu_blog', 'single' => true], 'post', 'blog');
+
+        $keys = get_registered_meta_keys('post', 'post');
+        $this->assertSame('__return_true', $keys['wpu_public']['auth_callback'], "WordPress's own default.");
+        $this->assertSame($own, $keys['_wpu_own_auth']['auth_callback']);
+        $this->assertSame(
+            '__return_false',
+            get_registered_meta_keys('blog', 'post')['_wpu_blog']['auth_callback'] ?? null,
+            'No known capability for the object type: left to WordPress.'
+        );
+
+        unregister_meta_key('post', 'wpu_public', 'post');
+        unregister_meta_key('post', '_wpu_own_auth', 'post');
+        unregister_meta_key('blog', '_wpu_blog', 'post');
+    }
+
     public function testNullSanitizeCallbackIsAllowed(): void
     {
         FieldsRegistrar::add(['id' => 'nullable_cb', 'sanitize_callback' => null], 'post');
