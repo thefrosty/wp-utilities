@@ -82,12 +82,17 @@ class PostMetaManager extends AbstractManager
             return;
         }
 
-        // Only update fields that were submitted; a missing key must not wipe the stored value.
-        if (!$this->getRequest()->request->has($field->getId())) {
+        // A field missing from the form keeps its stored value, unless it has a value for that (an unchecked box).
+        $request = $this->getRequest()->request;
+        if (!$request->has($field->getId())) {
+            $value = $field->valueWhenMissing();
+            if ($value !== null) {
+                update_post_meta($this->post->ID, $field->getId(), $value);
+            }
             return;
         }
 
-        $value = $field->sanitize($this->getRequest()->request->get($field->getId()));
+        $value = $field->sanitize($request->get($field->getId()));
         update_post_meta($this->post->ID, $field->getId(), $value);
     }
 

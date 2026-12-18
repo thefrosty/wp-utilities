@@ -15,6 +15,7 @@ use TheFrosty\WpUtilities\Api\ValidationRules\IsCallable;
 use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestTrait;
 use TheFrosty\WpUtilities\PostMeta\AbstractManager;
+use TheFrosty\WpUtilities\PostMeta\Fields\Checkbox;
 use TheFrosty\WpUtilities\PostMeta\Fields\Text;
 use TheFrosty\WpUtilities\PostMeta\FieldsRegistrar;
 use TheFrosty\WpUtilities\PostMeta\PostMetaManager;
@@ -26,6 +27,7 @@ use WP_Post;
  * @package TheFrosty\WpUtilities\Tests\PostMeta
  */
 #[CoversClass(PostMetaManager::class)]
+#[UsesClass(Checkbox::class)]
 #[UsesClass(FieldsRegistrar::class)]
 #[UsesClass(IsArray::class)]
 #[UsesClass(IsCallable::class)]
@@ -130,6 +132,20 @@ class PostMetaManagerTest extends TestCase
             ->invoke($this->manager, $this->postId, get_post($this->postId));
 
         $this->assertSame('Keep me', get_post_meta($this->postId, 'subtitle', true));
+    }
+
+    public function testSaveStoresAnUncheckedBoxMissingFromTheRequest(): void
+    {
+        $checkbox = new Checkbox(['id' => 'featured', 'label' => 'Featured']);
+        $manager = new PostMetaManager('details', 'Details', ['featured' => $checkbox]);
+        $checkbox->manager = $manager;
+        update_post_meta($this->postId, 'featured', Checkbox::DEFAULT_OPTION_VALUE);
+        $manager->getRequest()->request->replace(['details' => wp_create_nonce('details')]);
+
+        (new \ReflectionMethod(PostMetaManager::class, 'save'))
+            ->invoke($manager, $this->postId, get_post($this->postId));
+
+        $this->assertSame(Checkbox::UNCHECKED, get_post_meta($this->postId, 'featured', true));
     }
 
     public function testAddFieldUsesRegisteredFieldsOnce(): void
