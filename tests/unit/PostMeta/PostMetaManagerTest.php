@@ -199,6 +199,14 @@ class PostMetaManagerTest extends TestCase
         $this->assertStringContainsString('value="Rendered value"', $html);
     }
 
+    public function testMetaBoxUsesTheGivenContextAndPriority(): void
+    {
+        $manager = new PostMetaManager('sidebar', 'Sidebar', ['subtitle' => $this->field], 'post', 'side', 'low');
+        (new \ReflectionMethod(PostMetaManager::class, 'addMetaBox'))->invoke($manager, get_post($this->postId));
+
+        $this->assertIsArray($GLOBALS['wp_meta_boxes']['post']['side']['low']['sidebar'] ?? null);
+    }
+
     private function fields(): array
     {
         return (new ReflectionProperty(PostMetaManager::class, 'fields'))->getValue($this->manager);

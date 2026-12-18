@@ -30,12 +30,16 @@ class PostMetaManager extends AbstractManager implements MetaManagerInterface
      * @param string $title
      * @param array|null $fields
      * @param string $type
+     * @param string $context Where the box shows: 'normal', 'side' or 'advanced' (see add_meta_box()).
+     * @param string $priority Its order in that context: 'high', 'core', 'default' or 'low'.
      */
     public function __construct(
         protected string $id,
         protected string $title,
         ?array $fields = null,
-        string $type = 'post'
+        string $type = 'post',
+        protected string $context = 'advanced',
+        protected string $priority = 'default'
     ) {
         parent::__construct($fields, $type);
     }
@@ -115,7 +119,7 @@ class PostMetaManager extends AbstractManager implements MetaManagerInterface
         add_meta_box($this->id, $this->title, function () use ($post): void {
             $this->post = $post;
             $this->render();
-        }, $this->type);
+        }, $this->type, $this->context, $this->priority);
     }
 
     /**
