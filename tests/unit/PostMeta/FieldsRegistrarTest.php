@@ -119,8 +119,10 @@ class FieldsRegistrarTest extends TestCase
         $post_id = wp_insert_post(['post_title' => __FUNCTION__, 'post_status' => 'publish']);
         $term_id = (int)wp_insert_term(__FUNCTION__, 'category')['term_id'];
 
-        $this->assertIsCallable(get_registered_meta_keys('post', 'post')['_wpu_protected']['auth_callback'] ?? null);
+        $auth = get_registered_meta_keys('post', 'post')['_wpu_protected']['auth_callback'] ?? null;
+        $this->assertIsCallable($auth);
         wp_set_current_user(1);
+        $this->assertTrue($auth(false, '_wpu_protected', $post_id), 'Called directly, as WordPress calls it.');
         $this->assertTrue(current_user_can('edit_post_meta', $post_id, '_wpu_protected'));
         $this->assertTrue(current_user_can('edit_term_meta', $term_id, '_wpu_term_protected'));
         wp_set_current_user(0);
