@@ -196,7 +196,7 @@ class TermMetaManagerTest extends TestCase
             (new ReflectionProperty(TermMetaManager::class, 'fields'))->getValue($this->manager)['wpu_registered_term']
         );
         unregister_meta_key('term', 'wpu_registered_term', self::TAXONOMY);
-        FieldsRegistrar::$fields = [];
+        FieldsRegistrar::reset();
     }
 
     private function save(): void

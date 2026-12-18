@@ -21,6 +21,8 @@ use TheFrosty\WpUtilities\PostMeta\AbstractManager;
 use TheFrosty\WpUtilities\PostMeta\Fields\AbstractField;
 use TheFrosty\WpUtilities\PostMeta\Fields\Checkbox;
 use TheFrosty\WpUtilities\PostMeta\FieldsRegistrar;
+use TheFrosty\WpUtilities\PostMeta\MetaBoxContext;
+use TheFrosty\WpUtilities\PostMeta\MetaBoxPriority;
 use TheFrosty\WpUtilities\PostMeta\PostMetaManager;
 use TheFrosty\WpUtilities\PostMeta\TermMetaManager;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
@@ -75,7 +77,7 @@ class PostMetaReadmeTest extends TestCase
         (new ReflectionProperty(TermMetaManager::class, 'request'))->setValue(null, new Request());
         unregister_meta_key('post', Featured::META_KEY, Featured::POST_TYPE);
         unregister_meta_key('term', Spotlight::META_KEY, Spotlight::TAXONOMY);
-        FieldsRegistrar::$fields = [];
+        FieldsRegistrar::reset();
         wp_set_current_user(0);
         parent::tearDown();
     }
@@ -91,7 +93,7 @@ class PostMetaReadmeTest extends TestCase
         // In the post editor's sidebar, low down.
         do_action('add_meta_boxes_' . Featured::POST_TYPE, get_post($post_id));
         $boxes = $GLOBALS['wp_meta_boxes'][Featured::POST_TYPE] ?? [];
-        $this->assertIsArray($boxes['side']['low'][Featured::BOX_ID] ?? null);
+        $this->assertIsArray($boxes[MetaBoxContext::SIDE->value][MetaBoxPriority::LOW->value][Featured::BOX_ID] ?? null);
 
         // Checked, then unchecked (left out of the form).
         $this->submit(AbstractManager::class, Featured::BOX_ID, [Featured::META_KEY => 'yes']);

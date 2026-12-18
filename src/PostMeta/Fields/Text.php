@@ -33,7 +33,7 @@ class Text extends AbstractField
      * @param mixed $value
      * @return string
      */
-    public function sanitize($value): string
+    public function sanitize(mixed $value): string
     {
         if (!is_scalar($value)) {
             return '';

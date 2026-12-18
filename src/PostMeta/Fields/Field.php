@@ -25,7 +25,7 @@ interface Field
 
     public function authorization(): bool;
 
-    public function sanitize($value): mixed;
+    public function sanitize(mixed $value): mixed;
 
     public function value(): mixed;
 

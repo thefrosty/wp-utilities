@@ -18,16 +18,19 @@ abstract class AbstractManager extends AbstractHookProvider implements HttpFound
 
     use HttpFoundationRequestTrait;
 
+    public const string OBJECT_TYPE = 'post';
+
     protected WP_Post $post;
 
     /**
      * AbstractManager constructor.
-     * @param array|null $fields Keyed by field ID. Null takes every field registered for the post type.
+     * @param array<string, \TheFrosty\WpUtilities\PostMeta\Fields\AbstractField>|null $fields Keyed by field ID.
+     *     Null takes every field registered for the post type.
      * @param string $type The post type.
      */
-    public function __construct(protected ?array $fields = null, protected string $type = 'post')
+    public function __construct(protected ?array $fields = null, protected string $type = self::OBJECT_TYPE)
     {
-        $this->fields ??= FieldsRegistrar::all('post')[$type] ?? [];
+        $this->fields ??= FieldsRegistrar::all(self::OBJECT_TYPE)[$type] ?? [];
     }
 
     public function addHooks(): void

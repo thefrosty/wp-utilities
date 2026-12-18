@@ -25,21 +25,26 @@ class PostMetaManager extends AbstractManager implements MetaManagerInterface
 {
 
     /**
+     * The capability each field needs, checked against the post and the meta key.
+     */
+    public const string CAPABILITY = 'edit_post_meta';
+
+    /**
      * PostMetaManager constructor.
      * @param string $id
      * @param string $title
-     * @param array|null $fields
-     * @param string $type
-     * @param string $context Where the box shows: 'normal', 'side' or 'advanced' (see add_meta_box()).
-     * @param string $priority Its order in that context: 'high', 'core', 'default' or 'low'.
+     * @param array<string, AbstractField>|null $fields Keyed by field ID. Null takes the post type's registered fields.
+     * @param string $type The post type.
+     * @param MetaBoxContext $context Where the box shows.
+     * @param MetaBoxPriority $priority Its order in that context.
      */
     public function __construct(
         protected string $id,
         protected string $title,
         ?array $fields = null,
-        string $type = 'post',
-        protected string $context = 'advanced',
-        protected string $priority = 'default'
+        string $type = self::OBJECT_TYPE,
+        protected MetaBoxContext $context = MetaBoxContext::ADVANCED,
+        protected MetaBoxPriority $priority = MetaBoxPriority::DEFAULT
     ) {
         parent::__construct($fields, $type);
         foreach ($this->fields as $field) {
@@ -78,7 +83,7 @@ class PostMetaManager extends AbstractManager implements MetaManagerInterface
      */
     public function authorization(AbstractField $field): bool
     {
-        return current_user_can('edit_post_meta', $this->post->ID, $field->getId());
+        return current_user_can(self::CAPABILITY, $this->post->ID, $field->getId());
     }
 
     /**
@@ -124,7 +129,7 @@ class PostMetaManager extends AbstractManager implements MetaManagerInterface
         add_meta_box($this->id, $this->title, function () use ($post): void {
             $this->post = $post;
             $this->render();
-        }, $this->type, $this->context, $this->priority);
+        }, $this->type, $this->context->value, $this->priority->value);
     }
 
     /**

@@ -7,6 +7,8 @@ namespace TheFrosty\WpUtilities\Tests\Docs;
 use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
 use TheFrosty\WpUtilities\PostMeta\Fields\Checkbox;
 use TheFrosty\WpUtilities\PostMeta\FieldsRegistrar;
+use TheFrosty\WpUtilities\PostMeta\MetaBoxContext;
+use TheFrosty\WpUtilities\PostMeta\MetaBoxPriority;
 use TheFrosty\WpUtilities\PostMeta\PostMetaManager;
 
 /**
@@ -38,7 +40,14 @@ class Featured extends AbstractHookProvider
             'single' => true,
         ], self::POST_TYPE);
 
-        $manager = new PostMetaManager(self::BOX_ID, 'Featured', [], self::POST_TYPE, 'side', 'low');
+        $manager = new PostMetaManager(
+            self::BOX_ID,
+            'Featured',
+            [],
+            self::POST_TYPE,
+            MetaBoxContext::SIDE,
+            MetaBoxPriority::LOW
+        );
         $manager->addField(self::META_KEY, self::POST_TYPE);
         $manager->addHooks();
     }
