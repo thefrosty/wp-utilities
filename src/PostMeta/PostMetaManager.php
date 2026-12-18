@@ -21,7 +21,7 @@ use function wp_verify_nonce;
  * Class PostMetaManager
  * @package TheFrosty\WpUtilities\PostMeta
  */
-class PostMetaManager extends AbstractManager
+class PostMetaManager extends AbstractManager implements MetaManagerInterface
 {
 
     /**

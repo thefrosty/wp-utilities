@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace TheFrosty\WpUtilities\PostMeta\Fields;
 
 use TheFrosty\WpUtilities\Models\BaseModel;
-use TheFrosty\WpUtilities\PostMeta\PostMetaManager;
+use TheFrosty\WpUtilities\PostMeta\MetaManagerInterface;
 
 /**
  * Class AbstractField
@@ -14,7 +14,7 @@ use TheFrosty\WpUtilities\PostMeta\PostMetaManager;
 abstract class AbstractField extends BaseModel implements Field, Render
 {
 
-    public PostMetaManager $manager;
+    public MetaManagerInterface $manager;
 
     protected string $id;
 
