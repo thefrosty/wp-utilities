@@ -54,8 +54,7 @@ class FieldsRegistrar implements ValidatorInterface
         array $args,
         string $type,
         string $object_type = AbstractManager::OBJECT_TYPE
-    ): void
-    {
+    ): void {
         $defaults = [
             'auth_callback' => null,
             'default' => '',
@@ -90,8 +89,7 @@ class FieldsRegistrar implements ValidatorInterface
         string $id,
         string $type,
         string $object_type = AbstractManager::OBJECT_TYPE
-    ): ?AbstractField
-    {
+    ): ?AbstractField {
         return self::$fields[$object_type][$type][$id] ?? null;
     }
 
