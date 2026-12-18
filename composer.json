@@ -54,7 +54,7 @@
     "illuminate/encryption": "Laravel level encryption & decryption.",
     "jjgrainger/posttypes": "Fluent post type & taxonomy registration. No longer used by AbstractPostType/AbstractTaxonomy (v4); require it directly if you use its API.",
     "php-di/php-di": "PSR-11 container with autowiring; PluginFactory uses it by default when installed.",
-    "pimple/pimple": "Simple PSR-11 container; PluginFactory falls back to it when PHP-DI is not installed.",
+    "pimple/pimple": "Simple PSR-11 container; PluginFactory falls back to it when PHP-DI is not installed."
   },
   "autoload": {
     "files": [
