@@ -43,7 +43,6 @@ class Featured extends AbstractHookProvider
 
         $manager = new PostMetaManager(self::BOX_ID, 'Featured', [], self::POST_TYPE, 'side', 'low');
         $manager->addField(self::META_KEY, self::POST_TYPE);
-        $manager->setRequest();
         $manager->addHooks();
     }
 }
@@ -94,7 +93,6 @@ class Spotlight extends AbstractHookProvider
 
         $manager = new TermMetaManager(self::BOX_ID, 'Spotlight', [], self::TAXONOMY);
         $manager->addField(self::META_KEY);
-        $manager->setRequest();
         $manager->addHooks();
     }
 }
@@ -110,8 +108,10 @@ as core's own fields are. Both examples are registered and checked by `tests/uni
 | `FieldsRegistrar::add($args, $type, $object_type = 'post')` | Registers the meta key with `register_meta()` for the post type or taxonomy `$type`, and keeps a field instance for it. Validates the args, and throws `ValidationException` when they're wrong. |
 | `PostMetaManager($id, $title, $fields, $post_type, $context, $priority)` | Adds a meta box (`add_meta_box()`'s `$context` and `$priority`, defaulting to `'advanced'` and `'default'`) and saves its fields on `save_post_{$post_type}`. |
 | `TermMetaManager($id, $title, $fields, $taxonomy)` | Renders fields on `{$taxonomy}_add_form_fields` and `{$taxonomy}_edit_form_fields`, and saves them on `created_{$taxonomy}` and `edited_{$taxonomy}`. |
-| `addField($id, …)` | Picks up a field registered with `FieldsRegistrar::add()`. Fields can also be passed to the constructor, keyed by ID: then set each field's `manager` yourself. |
-| `setRequest()` | The managers read the submitted form from a Symfony `Request`. Plugins set it for the hook providers they add; a manager you create yourself, as above, needs this call. |
+| `addField($id, …)` | Picks up a field registered with `FieldsRegistrar::add()`. Fields can also be passed to the constructor, keyed by ID. A `PostMetaManager` with `null` fields takes every field registered for its post type. |
+
+The managers read the submitted form from a Symfony `Request`, which `addHooks()` creates when the plugin hasn't set
+one.
 
 Register on `init` (or earlier): the meta has to exist before WordPress reads it, and the managers' hooks fire later
 in the admin.

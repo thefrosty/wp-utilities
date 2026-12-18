@@ -58,6 +58,8 @@ class TermMetaManager extends AbstractHookProvider implements HttpFoundationRequ
             $field->manager = $this;
         }
 
+        // Plugins set the request for the providers they add; a manager created later (on init, say) sets its own.
+        $this->setRequest();
         $this->addAction("{$this->taxonomy}_add_form_fields", [$this, 'renderAddForm']);
         $this->addAction("{$this->taxonomy}_edit_form_fields", [$this, 'renderEditForm']);
         $this->addAction("created_$this->taxonomy", [$this, 'save']);

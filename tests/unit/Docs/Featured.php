@@ -40,7 +40,6 @@ class Featured extends AbstractHookProvider
 
         $manager = new PostMetaManager(self::BOX_ID, 'Featured', [], self::POST_TYPE, 'side', 'low');
         $manager->addField(self::META_KEY, self::POST_TYPE);
-        $manager->setRequest();
         $manager->addHooks();
     }
 }

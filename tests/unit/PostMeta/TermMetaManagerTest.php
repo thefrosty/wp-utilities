@@ -78,6 +78,18 @@ class TermMetaManagerTest extends TestCase
         $this->assertSame($this->manager, $this->checkbox->manager);
     }
 
+    public function testAddHooksSetsTheRequest(): void
+    {
+        (new ReflectionProperty(TermMetaManager::class, 'request'))->setValue(null, null);
+        (new TermMetaManager('request', 'Request', ['hidden' => $this->checkbox], 'post_tag'))->addHooks();
+
+        $this->assertNotNull($this->manager->getRequest());
+        remove_all_actions('post_tag_add_form_fields');
+        remove_all_actions('post_tag_edit_form_fields');
+        remove_all_actions('created_post_tag');
+        remove_all_actions('edited_post_tag');
+    }
+
     public function testAddHooksBailsWithoutFields(): void
     {
         (new TermMetaManager('empty', 'Empty', [], 'post_tag'))->addHooks();
