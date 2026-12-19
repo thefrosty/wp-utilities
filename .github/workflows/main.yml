@@ -6,6 +6,8 @@ permissions:
   pull-requests: read
 
 on:
+  push:
+    branches: [ develop ]
   pull_request:
 
 # Cancels all previous workflow runs for the same branch that have not yet completed.
