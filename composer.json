@@ -32,7 +32,7 @@
     "oscarotero/env": "^2.1",
     "psr/container": "^2.0",
     "respect/validation": "^2.4",
-    "symfony/http-foundation": "^8.1.11",
+    "symfony/http-foundation": "^8.2.2",
     "yahnis-elsts/plugin-update-checker": "^6.0"
   },
   "require-dev": {
