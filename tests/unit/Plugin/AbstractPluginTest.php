@@ -8,7 +8,6 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use ReflectionObject;
-use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
 use TheFrosty\WpUtilities\Plugin\AbstractPlugin;
 use TheFrosty\WpUtilities\Plugin\Init;
 use TheFrosty\WpUtilities\Plugin\Plugin;
@@ -26,7 +25,6 @@ use function sprintf;
  */
 #[CoversClass(AbstractPlugin::class)]
 #[UsesClass(Init::class)]
-#[UsesClass(IsInstanceOf::class)]
 #[UsesClass(TemplateLoader::class)]
 class AbstractPluginTest extends TestCase
 {

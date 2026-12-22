@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace TheFrosty\WpUtilities\Plugin;
 
 use InvalidArgumentException;
-use TheFrosty\WpUtilities\Api\ValidationRules\IsInstanceOf;
 use function add_action;
 use function call_user_func;
 use function filemtime;
+use function is_a;
 use function is_admin;
 use function ltrim;
 use function rtrim;
@@ -445,13 +445,14 @@ abstract class AbstractPlugin implements PluginInterface
 
     /**
      * Does the class implement the required `WpHooksInterface` class interface?
-     * `IsInstanceOf` returns false for a class that doesn't exist: class_implements() returned false there, and
-     * in_array() threw a TypeError on it.
+     * is_a() returns false for a class that doesn't exist.
+     * Don't use the `IsInstanceOf` rule here: when several plugins bundle this package, that class can be loaded from
+     * an older copy (before 4.6) that has no isValid() method.
      * @param string $wp_hook
      * @return bool
      */
     private function classImplementsWpHooks(string $wp_hook): bool
     {
-        return new IsInstanceOf([WpHooksInterface::class])->isValid($wp_hook);
+        return is_a($wp_hook, WpHooksInterface::class, allow_string: true);
     }
 }
