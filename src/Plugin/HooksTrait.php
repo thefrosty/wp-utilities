@@ -151,9 +151,9 @@ trait HooksTrait
     /**
      * Run do_action.
      * @param string $action The action to run
-     * @param array ...$args Any extra arguments to pass to do_action
+     * @param mixed ...$args Any extra arguments to pass to do_action
      */
-    protected function doAction(string $action, array ...$args): void
+    protected function doAction(string $action, mixed ...$args): void
     {
         do_action($action, ...$args);
     }
@@ -162,10 +162,10 @@ trait HooksTrait
      * Run apply_filters.
      * @param string $filter The filter to run
      * @param mixed $value The value to filter
-     * @param array ...$args Any extra values to send through the filter
+     * @param mixed ...$args Any extra values to send through the filter
      * @return mixed
      */
-    protected function applyFilters(string $filter, mixed $value, array ...$args): mixed
+    protected function applyFilters(string $filter, mixed $value, mixed ...$args): mixed
     {
         return apply_filters($filter, $value, ...$args);
     }
