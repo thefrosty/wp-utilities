@@ -58,6 +58,22 @@ class HooksTraitMethodsTest extends TestCase
         $this->assertSame('xyz', $hooks->call('applyFilters', self::HOOK, 'x', ['y', 'z']));
     }
 
+    public function testDoActionAndApplyFiltersPassArgumentsOfAnyType(): void
+    {
+        $hooks = $this->hooks();
+        $received = [];
+        add_action(self::HOOK, static function (mixed ...$args) use (&$received): void {
+            $received = $args;
+        }, 10, 3);
+
+        $hooks->call('doAction', self::HOOK, 1, 'two', null);
+        $this->assertSame([1, 'two', null], $received);
+
+        remove_all_actions(self::HOOK);
+        add_filter(self::HOOK, static fn(string $value, int $extra): string => $value . $extra, 10, 2);
+        $this->assertSame('x5', $hooks->call('applyFilters', self::HOOK, 'x', 5));
+    }
+
     public function testGetWpFilterIdMatchesCore(): void
     {
         $hooks = $this->hooks();
