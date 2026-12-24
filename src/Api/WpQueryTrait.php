@@ -7,12 +7,15 @@ namespace TheFrosty\WpUtilities\Api;
 use TheFrosty\WpUtilities\Plugin\Plugin;
 use WP_Query;
 use function _deprecated_argument;
+use function add_filter;
 use function apply_filters;
 use function array_filter;
 use function call_user_func;
 use function esc_html__;
 use function is_int;
 use function json_encode;
+use function ltrim;
+use function remove_filter;
 use function sprintf;
 use function wp_parse_args;
 use function wp_reset_postdata;
@@ -121,26 +124,40 @@ trait WpQueryTrait
         array $args = [],
         ?int $expiration = null
     ): array {
+        // The database can return posts with the same date (or whatever they're sorted by) in another order on every
+        // page. Some would be on two pages then, and others on none, so sort those by their ID.
+        $sort_by_id = static function (string $orderby, WP_Query $query): string {
+            global $wpdb;
+
+            return ltrim(sprintf('%s, %s.ID %s', $orderby, $wpdb->posts, $query->get('order')), ', ');
+        };
+        add_filter('posts_orderby', $sort_by_id, 10, 2);
+
         // WP_Query treats `paged` 0 and 1 as the first page, so start at 1 (starting at 0 fetched page one twice
         // and skipped the last page).
         $paged = 1;
         $post_ids = [];
-        do {
-            $defaults = [
-                'fields' => 'ids',
-                'posts_per_page' => 100,
-                'no_found_rows' => false, // We need pagination & the count for all posts found.
-                'paged' => $paged++, // phpcs:ignore
-                'update_post_term_cache' => false,
-                'update_post_meta_cache' => false,
-            ];
-            $query = call_user_func($callback, $post_type, wp_parse_args($args, $defaults), $expiration);
-            if ($query instanceof WP_Query && $query->have_posts()) {
-                foreach ($query->posts as $id) {
-                    $post_ids[] = $id;
+
+        try {
+            do {
+                $defaults = [
+                    'fields' => 'ids',
+                    'posts_per_page' => 100,
+                    'no_found_rows' => false, // We need pagination & the count for all posts found.
+                    'paged' => $paged++, // phpcs:ignore
+                    'update_post_term_cache' => false,
+                    'update_post_meta_cache' => false,
+                ];
+                $query = call_user_func($callback, $post_type, wp_parse_args($args, $defaults), $expiration);
+                if ($query instanceof WP_Query && $query->have_posts()) {
+                    foreach ($query->posts as $id) {
+                        $post_ids[] = $id;
+                    }
                 }
-            }
-        } while ($query instanceof WP_Query && $query->max_num_pages >= $paged);
+            } while ($query instanceof WP_Query && $query->max_num_pages >= $paged);
+        } finally {
+            remove_filter('posts_orderby', $sort_by_id);
+        }
 
         return $post_ids;
     }
