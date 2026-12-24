@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\Tests\WpAdmin;
 
+use Closure;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use ReflectionMethod;
@@ -25,6 +26,12 @@ use function wp_normalize_path;
 #[Group('wp-admin')]
 class GitHubUpdateCheckerTest extends TestCase
 {
+    private const string SOURCE_URL = 'https://api.github.com/repos/thefrosty/wp-utilities/zipball/' . self::VERSION;
+
+    private const string VERSION = '99.0.0';
+
+    private ?Closure $gitHub = null;
+
     /** @var list<string> */
     private array $slugs = [];
 
@@ -37,6 +44,11 @@ class GitHubUpdateCheckerTest extends TestCase
             }
         }
 
+        if ($this->gitHub !== null) {
+            remove_filter('pre_http_request', $this->gitHub);
+        }
+
+        $this->gitHub = null;
         $this->slugs = [];
         parent::tearDown();
     }
@@ -99,6 +111,53 @@ class GitHubUpdateCheckerTest extends TestCase
         $this->assertNull(new ReflectionProperty(GitHubApi::class, 'assetFilterRegex')->getValue($api));
     }
 
+    public function testOffersSourceArchiveIfReleaseAssetIsOptional(): void
+    {
+        $this->mockGitHub([]);
+        $updateChecker = $this->register(
+            new GitHubUpdateChecker('thefrosty/wp-utilities', requireReleaseAsset: false),
+            'wp-utilities-prefer'
+        );
+
+        $this->assertSame(self::SOURCE_URL, $updateChecker->requestUpdate()?->download_url);
+    }
+
+    public function testNeverOffersSourceArchiveByDefault(): void
+    {
+        $this->mockGitHub([]);
+        $updateChecker = $this->register(
+            new GitHubUpdateChecker('thefrosty/wp-utilities'),
+            'wp-utilities-require'
+        );
+
+        $this->assertNull($updateChecker->requestUpdate());
+    }
+
+    public function testReleaseAssetHasToMatchPattern(): void
+    {
+        $this->mockGitHub([$this->createAsset('notes.zip')]);
+        $updateChecker = $this->register(
+            new GitHubUpdateChecker('thefrosty/wp-utilities', null, '/^wp-utilities\.zip$/'),
+            'wp-utilities-require-pattern'
+        );
+
+        $this->assertNull($updateChecker->requestUpdate());
+    }
+
+    public function testOffersMatchingReleaseAsset(): void
+    {
+        $asset = $this->createAsset('wp-utilities.zip');
+        $this->mockGitHub([$this->createAsset('notes.zip'), $asset]);
+        $updateChecker = $this->register(
+            new GitHubUpdateChecker('thefrosty/wp-utilities', null, '/^wp-utilities\.zip$/'),
+            'wp-utilities-require-asset'
+        );
+        $update = $updateChecker->requestUpdate();
+
+        $this->assertSame(self::VERSION, $update?->version);
+        $this->assertSame($asset['browser_download_url'], $update->download_url);
+    }
+
     public function testBuildUrlStripsTrailingSlashes(): void
     {
         $checker = new GitHubUpdateChecker('thefrosty/wp-utilities///');
@@ -123,6 +182,51 @@ class GitHubUpdateCheckerTest extends TestCase
         }
 
         return $updateChecker;
+    }
+
+    /**
+     * Answer the update checker's requests with a release, and its tag, that has these assets.
+     * @param array<int, array<string, int|string>> $assets
+     */
+    private function mockGitHub(array $assets): void
+    {
+        $tag = ['name' => self::VERSION, 'zipball_url' => self::SOURCE_URL];
+        $release = [
+            'tag_name' => self::VERSION,
+            'zipball_url' => self::SOURCE_URL,
+            'created_at' => '2026-12-24T00:00:00Z',
+            'assets' => $assets,
+        ];
+
+        $this->gitHub = static function (mixed $response, array $args, string $url) use ($release, $tag): array {
+            $body = match (true) {
+                str_ends_with($url, '/releases/latest') => $release,
+                str_ends_with($url, '/tags') => [$tag],
+                default => null,
+            };
+
+            return [
+                'headers' => [],
+                'body' => (string)wp_json_encode($body),
+                'response' => ['code' => $body === null ? 404 : 200, 'message' => ''],
+                'cookies' => [],
+                'filename' => null,
+            ];
+        };
+        add_filter('pre_http_request', $this->gitHub, 10, 3);
+    }
+
+    /**
+     * @return array<string, int|string>
+     */
+    private function createAsset(string $name): array
+    {
+        return [
+            'name' => $name,
+            'url' => 'https://api.github.com/repos/thefrosty/wp-utilities/releases/assets/' . $name,
+            'browser_download_url' => 'https://github.com/thefrosty/wp-utilities/releases/download/99.0.0/' . $name,
+            'download_count' => 0,
+        ];
     }
 
     private function findUpdateChecker(string $slug): ?PluginUpdateChecker
@@ -170,6 +274,7 @@ class GitHubUpdateCheckerTest extends TestCase
         remove_filter('puc_is_slug_in_use-' . $updateChecker->slug, [$updateChecker, 'getAbsolutePath']);
         remove_action('upgrader_process_complete', [$updateChecker->scheduler, 'removeHooksIfLibraryGone'], 1);
         remove_action('upgrader_process_complete', [$updateChecker->scheduler, 'upgraderProcessComplete'], 11);
+        remove_all_filters($updateChecker->getUniqueName('vcs_update_detection_strategies'));
         remove_filter('upgrader_pre_download', [$updateChecker->getVcsApi(), 'addDownloadRequestFilters']);
 
         delete_option($updateChecker->optionName);
