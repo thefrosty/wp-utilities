@@ -29,15 +29,15 @@ class GitHubUpdateChecker extends AbstractHookProvider
      * @param string|null $token A GitHub token, for private repositories.
      * @param string|null $releaseAssetPattern A regular expression matching the name of the release asset to install,
      * for releases with more than one asset (e.g. `'/^my-plugin\.zip$/'`). Null accepts the first asset.
-     * @param bool $requireReleaseAsset Whether to only offer releases that have the asset. By default, GitHub's archive
-     * of the source is installed when a release doesn't have it, which breaks plugins that need their `vendor/`
-     * directory. That also happens while a workflow is still building the zip of a new release.
+     * @param bool $requireReleaseAsset Whether to only offer releases that have the asset. Set it to false for plugins
+     * that work without one: they get GitHub's archive of the source if a release doesn't have the asset. That archive
+     * has no `vendor/` directory, and sites could also get it while a workflow is still building a new release's zip.
      */
     public function __construct(
         private readonly string $repository,
         private readonly ?string $token = null,
         private readonly ?string $releaseAssetPattern = null,
-        private readonly bool $requireReleaseAsset = false
+        private readonly bool $requireReleaseAsset = true
     ) {
     }
 

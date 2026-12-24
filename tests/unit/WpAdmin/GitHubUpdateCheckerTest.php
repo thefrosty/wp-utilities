@@ -111,42 +111,45 @@ class GitHubUpdateCheckerTest extends TestCase
         $this->assertNull(new ReflectionProperty(GitHubApi::class, 'assetFilterRegex')->getValue($api));
     }
 
-    public function testOffersSourceArchiveWithoutReleaseAssetByDefault(): void
+    public function testOffersSourceArchiveIfReleaseAssetIsOptional(): void
     {
         $this->mockGitHub([]);
-        $updateChecker = $this->register(new GitHubUpdateChecker('thefrosty/wp-utilities'), 'wp-utilities-prefer');
+        $updateChecker = $this->register(
+            new GitHubUpdateChecker('thefrosty/wp-utilities', requireReleaseAsset: false),
+            'wp-utilities-prefer'
+        );
 
         $this->assertSame(self::SOURCE_URL, $updateChecker->requestUpdate()?->download_url);
     }
 
-    public function testRequiredReleaseAssetNeverOffersSourceArchive(): void
+    public function testNeverOffersSourceArchiveByDefault(): void
     {
         $this->mockGitHub([]);
         $updateChecker = $this->register(
-            new GitHubUpdateChecker('thefrosty/wp-utilities', requireReleaseAsset: true),
+            new GitHubUpdateChecker('thefrosty/wp-utilities'),
             'wp-utilities-require'
         );
 
         $this->assertNull($updateChecker->requestUpdate());
     }
 
-    public function testRequiredReleaseAssetHasToMatchPattern(): void
+    public function testReleaseAssetHasToMatchPattern(): void
     {
         $this->mockGitHub([$this->createAsset('notes.zip')]);
         $updateChecker = $this->register(
-            new GitHubUpdateChecker('thefrosty/wp-utilities', null, '/^wp-utilities\.zip$/', true),
+            new GitHubUpdateChecker('thefrosty/wp-utilities', null, '/^wp-utilities\.zip$/'),
             'wp-utilities-require-pattern'
         );
 
         $this->assertNull($updateChecker->requestUpdate());
     }
 
-    public function testRequiredReleaseAssetIsOffered(): void
+    public function testOffersMatchingReleaseAsset(): void
     {
         $asset = $this->createAsset('wp-utilities.zip');
         $this->mockGitHub([$this->createAsset('notes.zip'), $asset]);
         $updateChecker = $this->register(
-            new GitHubUpdateChecker('thefrosty/wp-utilities', null, '/^wp-utilities\.zip$/', true),
+            new GitHubUpdateChecker('thefrosty/wp-utilities', null, '/^wp-utilities\.zip$/'),
             'wp-utilities-require-asset'
         );
         $update = $updateChecker->requestUpdate();
