@@ -39,9 +39,13 @@ class AddPluginIconsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (self::FILTERS as $filter) {
-            remove_all_filters($filter);
-        }
+        $this->removeFilters();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->removeFilters();
+        parent::tearDown();
     }
 
     public function testEmptyIconsDoNotRegisterTheFilters(): void
@@ -133,6 +137,13 @@ class AddPluginIconsTest extends TestCase
 
         $this->assertSame(self::ICONS, $result->{AddPluginIcons::PLUGIN_DATA_ICONS});
         $this->assertSame(self::ICONS, $transient->response[$basename]->{AddPluginIcons::PLUGIN_DATA_ICONS});
+    }
+
+    private function removeFilters(): void
+    {
+        foreach (self::FILTERS as $filter) {
+            remove_all_filters($filter);
+        }
     }
 
     private function addIcons(): void
