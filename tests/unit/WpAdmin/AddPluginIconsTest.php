@@ -116,6 +116,25 @@ class AddPluginIconsTest extends TestCase
         $this->assertEquals((object)[], apply_filters('site_transient_update_plugins', (object)[]));
     }
 
+    public function testIconsAreAddedAfterTheUpdateChecker(): void
+    {
+        $this->addIcons();
+        $basename = $this->plugin->getBasename();
+        // plugin-update-checker's own priorities. Added after the icon filters, so only the priority decides the order.
+        add_filter('plugins_api', static fn(): object => (object)[], 20);
+        add_filter(
+            'site_transient_update_plugins',
+            static fn(): object => (object)['response' => [$basename => (object)[]]]
+        );
+
+        $args = (object)['slug' => $this->plugin->getSlug()];
+        $result = apply_filters('plugins_api', false, AddPluginIcons::PLUGINS_API_ACTION, $args);
+        $transient = apply_filters('site_transient_update_plugins', false);
+
+        $this->assertSame(self::ICONS, $result->{AddPluginIcons::PLUGIN_DATA_ICONS});
+        $this->assertSame(self::ICONS, $transient->response[$basename]->{AddPluginIcons::PLUGIN_DATA_ICONS});
+    }
+
     private function addIcons(): void
     {
         $this->plugin = PluginFactory::create('plugin-icons', __FILE__);
