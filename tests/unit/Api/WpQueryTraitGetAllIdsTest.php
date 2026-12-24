@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheFrosty\WpUtilities\Tests\Api;
 
 use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\Attributes\UsesTrait;
@@ -30,6 +31,17 @@ class WpQueryTraitGetAllIdsTest extends TestCase
 
     private array $postIds = [];
 
+    public static function dataOrders(): array
+    {
+        return [
+            'default' => [[], 'post_date DESC, %s.ID DESC'],
+            'oldest first' => [['order' => 'ASC'], 'post_date ASC, %s.ID ASC'],
+            'title' => [['orderby' => 'title', 'order' => 'ASC'], 'post_title ASC, %s.ID ASC'],
+            'more than one' => [['orderby' => ['menu_order' => 'ASC', 'date' => 'DESC']], 'post_date DESC, %s.ID DESC'],
+            'none' => [['orderby' => 'none'], 'ORDER BY %s.ID DESC'],
+        ];
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,6 +51,7 @@ class WpQueryTraitGetAllIdsTest extends TestCase
                 'post_title' => 'All ids ' . $i,
                 'post_type' => self::POST_TYPE,
                 'post_status' => 'publish',
+                'post_date' => '2026-01-01 00:00:00',
             ]);
         }
     }
@@ -67,6 +80,39 @@ class WpQueryTraitGetAllIdsTest extends TestCase
             $this->assertSameSize($ids, array_unique($ids), $method);
             $this->assertEqualsCanonicalizing($this->postIds, $ids, $method);
         }
+    }
+
+    /**
+     * The posts have the same date. Databases don't have to keep those in the same order on every page, but whether they
+     * do depends on the database, so this checks the queries.
+     */
+    #[DataProvider('dataOrders')]
+    public function testGetAllIdsSortsEqualPostsByTheirId(array $args, string $expected): void
+    {
+        global $wpdb;
+
+        $requests = [];
+        $log = static function (string $request) use (&$requests): string {
+            $requests[] = $request;
+
+            return $request;
+        };
+        $query = new class {
+            use WpQueryTrait;
+        };
+        add_filter('posts_request', $log);
+        $ids = (new ReflectionMethod($query, 'wpQueryGetAllIds'))
+            ->invoke($query, self::POST_TYPE, $args + ['posts_per_page' => 2]);
+        remove_filter('posts_request', $log);
+
+        $this->assertEqualsCanonicalizing($this->postIds, $ids);
+        $this->assertCount(3, $requests);
+
+        foreach ($requests as $request) {
+            $this->assertStringContainsString(sprintf($expected, $wpdb->posts), $request);
+        }
+
+        $this->assertFalse(has_filter('posts_orderby'));
     }
 
     public function testGetAllIdsReturnsAnEmptyListWhenNothingMatches(): void
