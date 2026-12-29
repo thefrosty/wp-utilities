@@ -95,4 +95,5 @@ See [Dependency injection container](./src/Plugin/README.md#dependency-injection
 - [Taxonomies](./src/Taxonomies/README.md) (`AbstractTaxonomy`)
 - [Post & term meta](./src/PostMeta/README.md) (`PostMetaManager`, `TermMetaManager` and their fields)
 - [WP_Query models](./src/Models/WpQuery/README.md)
+- [Alerts](./src/Alerts/README.md) (tell the site's owner about problems, in Slack or by email)
 - [Router](./src/Api/Router/README.md) (front-end routes with rewrite rules, and optional Hotwire/Turbo)
