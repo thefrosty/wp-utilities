@@ -12,8 +12,8 @@ use PHPUnit\Framework\Attributes\UsesTrait;
 use RuntimeException;
 use TheFrosty\WpUtilities\Alerts\Alert;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
-use TheFrosty\WpUtilities\Alerts\Channels\EmailChannel;
-use TheFrosty\WpUtilities\Alerts\Channels\SlackChannel;
+use TheFrosty\WpUtilities\Alerts\Channels\Email;
+use TheFrosty\WpUtilities\Alerts\Channels\Slack;
 use TheFrosty\WpUtilities\Api\WpRemote;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use WP_Error;
@@ -26,8 +26,8 @@ use function remove_all_filters;
  * @package TheFrosty\WpUtilities\Tests\Alerts\Channels
  */
 #[CoversClass(ChannelType::class)]
-#[CoversClass(EmailChannel::class)]
-#[CoversClass(SlackChannel::class)]
+#[CoversClass(Email::class)]
+#[CoversClass(Slack::class)]
 #[UsesClass(Alert::class)]
 #[UsesTrait(WpRemote::class)]
 #[Group('alerts')]
@@ -49,10 +49,10 @@ class ChannelsTest extends TestCase
     public static function settingProvider(): array
     {
         return [
-            'an email address' => [ChannelType::EMAIL, 'ops@example.com', EmailChannel::class],
+            'an email address' => [ChannelType::EMAIL, 'ops@example.com', Email::class],
             'not an email address' => [ChannelType::EMAIL, 'ops', null],
             'no email address' => [ChannelType::EMAIL, '', null],
-            'a Slack webhook' => [ChannelType::SLACK, self::SLACK, SlackChannel::class],
+            'a Slack webhook' => [ChannelType::SLACK, self::SLACK, Slack::class],
             'another URL' => [ChannelType::SLACK, 'https://hooks.slack.com.example.com/x', null],
             'no Slack webhook' => [ChannelType::SLACK, '', null],
         ];
@@ -74,7 +74,7 @@ class ChannelsTest extends TestCase
 
             return true;
         }, 10, 2);
-        $channel = new EmailChannel('ops@example.com');
+        $channel = new Email('ops@example.com');
 
         $channel->send(new Alert('a', 'It broke', 'Fix it.', 'https://example.com/fix'), 'My Plugin');
         $channel->send(new Alert('a', 'It broke', 'Fix it.'), 'My Plugin');
@@ -92,7 +92,7 @@ class ChannelsTest extends TestCase
     {
         $texts = [];
         $this->answer('ok', $texts);
-        $channel = new SlackChannel(self::SLACK);
+        $channel = new Slack(self::SLACK);
 
         $channel->send(new Alert('a', '<!channel> A & B', 'Fix it.', 'https://example.com/?a=1&b=2|3'), 'My Plugin');
         $channel->send(new Alert('a', 'It broke', 'Fix it.'), 'My Plugin');
@@ -109,7 +109,7 @@ class ChannelsTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Slack answered "no_service".');
 
-        new SlackChannel(self::SLACK)->send(new Alert('a', 'It broke', 'Fix it.'), 'My Plugin');
+        new Slack(self::SLACK)->send(new Alert('a', 'It broke', 'Fix it.'), 'My Plugin');
     }
 
     public function testSlackThrowsWhenItCanNotBeReached(): void
@@ -118,7 +118,7 @@ class ChannelsTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Slack answered "Timed out".');
 
-        new SlackChannel(self::SLACK)->send(new Alert('a', 'It broke', 'Fix it.'), 'My Plugin');
+        new Slack(self::SLACK)->send(new Alert('a', 'It broke', 'Fix it.'), 'My Plugin');
     }
 
     /**

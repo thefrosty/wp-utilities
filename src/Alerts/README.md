@@ -12,11 +12,11 @@ hooked or sent, so a local site stays quiet.
 
 | Setting | What it is |
 |---|---|
-| `ALERT_EMAIL` | An email address. |
-| `SLACK_WEBHOOK_URL` | A Slack [incoming webhook](#set-up-slack) (`https://hooks.slack.com/…`). Whoever has it can post to the channel, so keep it a secret. |
+| `CHANNEL_EMAIL` | An email address. |
+| `CHANNEL_SLACK` | A Slack [incoming webhook](#set-up-slack) (`https://hooks.slack.com/…`). Whoever has it can post to the channel, so keep it a secret. |
 
 ```php
-define('ALERT_EMAIL', 'you@example.com');
+define('CHANNEL_EMAIL', 'you@example.com');
 ```
 
 Use Slack too, if you can: when email is down, an alert about it can't arrive by email.
@@ -135,7 +135,7 @@ use RuntimeException;
 use TheFrosty\WpUtilities\Alerts\Alert;
 use TheFrosty\WpUtilities\Alerts\Channels\Channel;
 
-readonly class WebhookChannel implements Channel
+readonly class Webhook implements Channel
 {
     public function __construct(private string $url)
     {
@@ -158,11 +158,11 @@ readonly class WebhookChannel implements Channel
 Then give it to `fromEnvironment()`, next to the ones in the settings:
 
 ```php
-SiteAlerts::fromEnvironment('My Plugin', new WebhookChannel('https://example.com/hook'));
+SiteAlerts::fromEnvironment('My Plugin', new Webhook('https://example.com/hook'));
 ```
 
 ## Set up Slack
 
 1. Create an app at [api.slack.com/apps](https://api.slack.com/apps), from scratch, in your workspace.
 2. Under **Incoming Webhooks**, turn them on, click **Add New Webhook**, and choose the channel.
-3. Copy the webhook's URL into `SLACK_WEBHOOK_URL`.
+3. Copy the webhook's URL into `CHANNEL_SLACK`.

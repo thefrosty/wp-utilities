@@ -15,8 +15,8 @@ use function is_email;
  */
 enum ChannelType: string
 {
-    case EMAIL = 'ALERT_EMAIL';
-    case SLACK = 'SLACK_WEBHOOK_URL';
+    case EMAIL = 'CHANNEL_EMAIL';
+    case SLACK = 'CHANNEL_SLACK';
 
     /**
      * Make the channel.
@@ -28,8 +28,8 @@ enum ChannelType: string
         // PHPCompatibility doesn't know that an enum's methods have $this.
         // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext
         return match ($this) {
-            self::EMAIL => is_email($address) !== false ? new EmailChannel($address) : null,
-            self::SLACK => SlackChannel::isWebhook($address) ? new SlackChannel($address) : null,
+            self::EMAIL => is_email($address) !== false ? new Email($address) : null,
+            self::SLACK => Slack::isWebhook($address) ? new Slack($address) : null,
         };
     }
 }

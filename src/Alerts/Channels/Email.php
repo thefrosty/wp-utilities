@@ -10,15 +10,15 @@ use function sprintf;
 use function wp_mail;
 
 /**
- * Class EmailChannel
+ * Class Email
  * Emails alerts to an address, as plain text.
  * @package TheFrosty\WpUtilities\Alerts\Channels
  */
-readonly class EmailChannel implements Channel
+readonly class Email implements Channel
 {
 
     /**
-     * EmailChannel constructor.
+     * Email constructor.
      * @param string $to
      */
     public function __construct(private string $to)

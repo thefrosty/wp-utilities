@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\UsesTrait;
 use TheFrosty\WpUtilities\Alerts\Alert;
 use TheFrosty\WpUtilities\Alerts\Alerts;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
-use TheFrosty\WpUtilities\Alerts\Channels\SlackChannel;
+use TheFrosty\WpUtilities\Alerts\Channels\Slack;
 use TheFrosty\WpUtilities\Api\Hash;
 use TheFrosty\WpUtilities\Api\TransientsTrait;
 use TheFrosty\WpUtilities\Api\WpCacheTrait;
@@ -35,7 +35,7 @@ use function remove_all_filters;
 #[CoversClass(Alerts::class)]
 #[UsesClass(Alert::class)]
 #[UsesClass(ChannelType::class)]
-#[UsesClass(SlackChannel::class)]
+#[UsesClass(Slack::class)]
 #[UsesTrait(Hash::class)]
 #[UsesTrait(HooksTrait::class)]
 #[UsesTrait(TransientsTrait::class)]
@@ -48,7 +48,7 @@ class AlertsReadmeTest extends TestCase
 
     protected function tearDown(): void
     {
-        putenv('SLACK_WEBHOOK_URL');
+        putenv('CHANNEL_SLACK');
         remove_all_actions('wp_mail_failed');
         remove_all_filters('pre_http_request');
         delete_transient(SiteAlerts::fromEnvironment('My Plugin')->getSentKey(SiteAlerts::ID_MAIL));
@@ -63,7 +63,7 @@ class AlertsReadmeTest extends TestCase
 
             return ['response' => ['code' => 200], 'body' => 'ok'];
         }, 10, 2);
-        putenv('SLACK_WEBHOOK_URL=' . self::SLACK);
+        putenv('CHANNEL_SLACK=' . self::SLACK);
 
         SiteAlerts::fromEnvironment('My Plugin')->addHooks();
         do_action('wp_mail_failed', new WP_Error('wp_mail_failed', 'Refused: jane@example.com.'));

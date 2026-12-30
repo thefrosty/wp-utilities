@@ -11,8 +11,8 @@ use PHPUnit\Framework\Attributes\UsesTrait;
 use TheFrosty\WpUtilities\Alerts\Alert;
 use TheFrosty\WpUtilities\Alerts\Alerts;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
-use TheFrosty\WpUtilities\Alerts\Channels\EmailChannel;
-use TheFrosty\WpUtilities\Alerts\Channels\SlackChannel;
+use TheFrosty\WpUtilities\Alerts\Channels\Email;
+use TheFrosty\WpUtilities\Alerts\Channels\Slack;
 use TheFrosty\WpUtilities\Api\Hash;
 use TheFrosty\WpUtilities\Api\TransientsTrait;
 use TheFrosty\WpUtilities\Api\WpCacheTrait;
@@ -47,8 +47,8 @@ use const HOUR_IN_SECONDS;
 #[CoversClass(Alerts::class)]
 #[CoversClass(Alert::class)]
 #[UsesClass(ChannelType::class)]
-#[UsesClass(EmailChannel::class)]
-#[UsesClass(SlackChannel::class)]
+#[UsesClass(Email::class)]
+#[UsesClass(Slack::class)]
 #[UsesTrait(Hash::class)]
 #[UsesTrait(HooksTrait::class)]
 #[UsesTrait(TransientsTrait::class)]
@@ -202,7 +202,7 @@ class AlertsTest extends TestCase
             return false;
         });
         $channel = new RecordingChannel();
-        $this->getMailAlerts(new EmailChannel(self::EMAIL), $channel)->addHooks();
+        $this->getMailAlerts(new Email(self::EMAIL), $channel)->addHooks();
 
         wp_mail('jane@example.com', 'Hello', 'Hello');
 
@@ -219,7 +219,7 @@ class AlertsTest extends TestCase
     /**
      * Alerts about email that can't be sent, every time.
      */
-    private function getMailAlerts(EmailChannel|RecordingChannel ...$channels): Alerts
+    private function getMailAlerts(Email|RecordingChannel ...$channels): Alerts
     {
         return new class ($channels) extends Alerts {
             protected function addAlerts(): void

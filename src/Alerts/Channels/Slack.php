@@ -16,12 +16,12 @@ use function wp_json_encode;
 use function wp_remote_retrieve_body;
 
 /**
- * Class SlackChannel
+ * Class Slack
  * Posts alerts to a Slack channel, through an incoming webhook.
  * @see https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks
  * @package TheFrosty\WpUtilities\Alerts\Channels
  */
-class SlackChannel implements Channel
+class Slack implements Channel
 {
 
     use WpRemote;
@@ -45,7 +45,7 @@ class SlackChannel implements Channel
     private const int TIMEOUT = 3;
 
     /**
-     * SlackChannel constructor.
+     * Slack constructor.
      * @param string $webhook The incoming webhook's URL. Whoever has it can post to the channel.
      */
     public function __construct(#[SensitiveParameter] private readonly string $webhook)
