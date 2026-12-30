@@ -6,19 +6,24 @@ namespace TheFrosty\WpUtilities\Tests\Api;
 
 use Illuminate\Encryption\Encrypter;
 use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use TheFrosty\WpUtilities\Api\Hash;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use function get_site_option;
 use function hash;
+use function hash_hkdf;
 use function base64_decode;
 use function base64_encode;
 use function method_exists;
+use function openssl_decrypt;
 use function openssl_encrypt;
 use function random_bytes;
+use function str_repeat;
 use function sprintf;
 use function str_starts_with;
+use function strlen;
 use function substr;
 use const OPENSSL_RAW_DATA;
 use const TheFrosty\WpUtilities\ENCRYPTION_KEY_OPTION;
@@ -154,6 +159,47 @@ class HashTest extends TestCase
         $this->assertNotSame($first, $second, 'Identical plaintexts must not produce identical ciphertexts.');
         $this->assertSame('same value', $this->hash->decrypt($first, 'aSecureKey|'));
         $this->assertSame('same value', $this->hash->decrypt($second, 'aSecureKey|'));
+    }
+
+    /**
+     * Plaintexts around the AES block size (16 bytes), where CBC would add padding.
+     * @return array<string, array{0: string}>
+     */
+    public static function plaintexts(): array
+    {
+        return [
+            'empty' => [''],
+            'one byte' => ['a'],
+            'one under a block' => [str_repeat('b', 15)],
+            'one block' => [str_repeat('c', 16)],
+            'one over a block' => [str_repeat('d', 17)],
+            'longer' => [str_repeat('e', 100)],
+        ];
+    }
+
+    /**
+     * Guard: new values must always be AES-256-GCM (`v2::`), never the legacy AES-256-CBC format. The payload is
+     * decrypted here without Hash, from its documented layout, so a change of cipher or format fails this test.
+     */
+    #[DataProvider('plaintexts')]
+    public function testEncryptOnlyWritesAes256Gcm(string $plaintext): void
+    {
+        $encrypted = $this->hash->encrypt($plaintext, 'aSecureKey|');
+        $this->assertStringStartsWith('v2::', $encrypted);
+
+        $raw = base64_decode(substr($encrypted, strlen('v2::')), true);
+        $this->assertIsString($raw);
+        // 12-byte nonce + 16-byte tag + the ciphertext, which GCM keeps the plaintext's length (CBC would pad it).
+        $this->assertSame(12 + 16 + strlen($plaintext), strlen($raw));
+
+        $this->assertSame($plaintext, openssl_decrypt(
+            substr($raw, 12 + 16),
+            'aes-256-gcm',
+            hash_hkdf('sha256', 'aSecureKey|', 32, 'wp-utilities/hash/v2'),
+            OPENSSL_RAW_DATA,
+            substr($raw, 0, 12),
+            substr($raw, 12, 16)
+        ));
     }
 
     public function testTamperedCiphertextIsRejected(): void
