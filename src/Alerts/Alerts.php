@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUtilities\Alerts;
 
+use Psr\Log\LoggerInterface;
+use Psr\Log\LoggerTrait;
+use Stringable;
 use TheFrosty\WpUtilities\Alerts\Channels\Channel;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
 use TheFrosty\WpUtilities\Api\TransientsTrait;
@@ -16,11 +19,15 @@ use function Env\env;
 use function error_log;
 use function get_bloginfo;
 use function implode;
+use function is_int;
+use function is_scalar;
 use function is_string;
 use function preg_replace;
 use function sprintf;
+use function strtr;
 use function wp_specialchars_decode;
 use const ENT_QUOTES;
+use const HOUR_IN_SECONDS;
 
 /**
  * Class Alerts
@@ -28,14 +35,25 @@ use const ENT_QUOTES;
  * `Channel`. The same problem is sent at most once an hour (see `Alert::$interval`), so a run of failures is one
  * message.
  *
- * Extend it and hook the plugin's alerts in `addAlerts()`, or call `send()` from anywhere. See src/Alerts/README.md.
+ * Extend it and hook the plugin's alerts in `addAlerts()`, or call `send()` from anywhere. It's a PSR-3 logger too, so
+ * code that logs to one can send alerts. See src/Alerts/README.md.
  * @package TheFrosty\WpUtilities\Alerts
  * @phpstan-consistent-constructor
  */
-class Alerts extends AbstractHookProvider
+class Alerts extends AbstractHookProvider implements LoggerInterface
 {
 
+    use LoggerTrait;
     use TransientsTrait;
+
+    /**
+     * What `log()` reads from its context, besides the message's placeholders.
+     */
+    public const string CONTEXT_BODY = 'body';
+    public const string CONTEXT_EXCEPTION = 'exception';
+    public const string CONTEXT_ID = 'id';
+    public const string CONTEXT_INTERVAL = 'interval';
+    public const string CONTEXT_URL = 'url';
 
     /**
      * Prefix of the transients that remember which alerts were sent.
@@ -131,6 +149,40 @@ class Alerts extends AbstractHookProvider
     }
 
     /**
+     * Send what's logged as an alert, when it's at least as bad as `getMinimumLevel()`.
+     *
+     * The message is the alert's title, with its `{placeholders}` filled in from the context. Without an `id` in the
+     * context the message itself is the ID, before they're filled in, so the same problem with other details is still
+     * the same problem. An `exception` is the body, unless there's a `body`. Email addresses are taken out.
+     * @param mixed $level One of `Psr\Log\LogLevel`'s constants, or a `LogLevel`.
+     * @param string|Stringable $message
+     * @param array<string, mixed> $context See the `CONTEXT_` constants.
+     * @throws \Psr\Log\InvalidArgumentException When the level isn't one of PSR-3's.
+     */
+    public function log($level, string|Stringable $message, array $context = []): void
+    {
+        $level = LogLevel::fromPsr($level);
+        if (!$level->isAtLeast($this->getMinimumLevel())) {
+            return;
+        }
+
+        $exception = $context[self::CONTEXT_EXCEPTION] ?? null;
+        $error = $exception instanceof Throwable ?
+            sprintf('%1$s: %2$s', $exception::class, $exception->getMessage()) : '';
+        $id = self::toText($context[self::CONTEXT_ID] ?? '');
+        $interval = $context[self::CONTEXT_INTERVAL] ?? null;
+
+        $this->send(new Alert(
+            $id !== '' ? $id : (string)$message,
+            static::withoutAddresses(self::interpolate((string)$message, $context)),
+            static::withoutAddresses(self::toText($context[self::CONTEXT_BODY] ?? $error)),
+            self::toText($context[self::CONTEXT_URL] ?? ''),
+            is_int($interval) ? $interval : HOUR_IN_SECONDS,
+            $level
+        ));
+    }
+
+    /**
      * The transient that remembers an alert was sent. Other classes and sources have their own, so two plugins on a
      * site can use the same ID.
      * @param string $id
@@ -161,7 +213,7 @@ class Alerts extends AbstractHookProvider
      */
     protected static function withoutAddresses(string $text): string
     {
-        return (string)preg_replace('/[^\s<>()"\',;:]+@[^\s<>()"\',;:]+/', '[address]', $text);
+        return (string)preg_replace('/[^\s<>()"\',;:]+@[^\s<>()"\',;:]*[^\s<>()"\',;:.]/', '[address]', $text);
     }
 
     /**
@@ -169,6 +221,43 @@ class Alerts extends AbstractHookProvider
      */
     protected function addAlerts(): void
     {
+    }
+
+    /**
+     * The least bad level that `log()` sends. Override it to hear about more, or less. `send()` always sends.
+     * @return LogLevel
+     */
+    protected function getMinimumLevel(): LogLevel
+    {
+        return LogLevel::ERROR;
+    }
+
+    /**
+     * Fill in a PSR-3 message's `{placeholders}`. One without a value that can be text stays as it is.
+     * @param string $message
+     * @param array<string, mixed> $context
+     * @return string
+     */
+    private static function interpolate(string $message, array $context): string
+    {
+        $values = [];
+        foreach ($context as $key => $value) {
+            if (is_scalar($value) || $value instanceof Stringable) {
+                $values[sprintf('{%s}', $key)] = (string)$value;
+            }
+        }
+
+        return strtr($message, $values);
+    }
+
+    /**
+     * A context can hold anything, and PSR-3 doesn't want a logger to fail over it.
+     * @param mixed $value
+     * @return string
+     */
+    private static function toText(mixed $value): string
+    {
+        return is_scalar($value) || $value instanceof Stringable ? (string)$value : '';
     }
 
     /**

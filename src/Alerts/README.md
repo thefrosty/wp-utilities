@@ -89,9 +89,44 @@ Alerts::fromEnvironment('My Plugin')->send(new Alert('import', 'The import stopp
 | `body` | (required) | The details, and what to do about it. Plain text: channels escape it. |
 | `url` | `''` | The screen that shows more. |
 | `interval` | `HOUR_IN_SECONDS` | Seconds before an alert with this ID can be sent again. `0` sends it every time. |
+| `level` | `LogLevel::ERROR` | How bad it is, one of PSR-3's levels. Slack gets 🚨 for an error and worse, ⚠️ for a warning, and no icon below that. Use `LogLevel::INFO` for good news, such as a sale. |
 
 **Keep private information out.** Channels keep what they're sent, so leave out keys, passwords and customers' details.
 `self::withoutAddresses($text)` replaces the email addresses in text from elsewhere, such as an error.
+
+## As a PSR-3 logger
+
+`Alerts` implements [PSR-3](https://www.php-fig.org/psr/psr-3/)'s `LoggerInterface`, so it can be given to anything that
+takes a logger, or used as one:
+
+```php
+$alerts = Alerts::fromEnvironment('My Plugin');
+
+try {
+    $importer->run($file);
+} catch (Throwable $exception) {
+    $alerts->error('The import of {file} stopped', ['file' => $file, 'exception' => $exception]);
+}
+```
+
+- **The message is the title**, with its `{placeholders}` filled in from the context.
+- **The same message is the same problem.** Its ID is the message before the placeholders are filled in, so the next file
+  that fails within the hour isn't another alert. Give an `id` to change that.
+- **Only errors and worse are sent.** Override `getMinimumLevel()` to change that. `send()` always sends.
+- **Email addresses are taken out** of the title and body.
+
+These keys in the context are the rest of the alert, all optional:
+
+| Key | |
+|---|---|
+| `id` | The alert's ID, instead of the message. |
+| `body` | The details, and what to do about it. |
+| `exception` | A `Throwable`: its class and message are the body, when there's no `body`. |
+| `url` | The screen that shows more. |
+| `interval` | Seconds before it can be sent again. |
+
+`LogLevel` is an enum of the levels, from `EMERGENCY` to `DEBUG`, with the same values as `Psr\Log\LogLevel`.
+`$level->isAtLeast(LogLevel::ERROR)` compares two, such as for a channel that only wants the worst.
 
 ## How it fits together
 
@@ -102,6 +137,7 @@ Alerts::fromEnvironment('My Plugin')->send(new Alert('import', 'The import stopp
 | `send($alert)` | Sends to every channel. Returns `false` when there's no channel, or the alert was sent within its interval. |
 | `hasChannels()` | Whether alerts go anywhere, such as to show it on a settings page. |
 | `addAlerts()` | Override it to hook your alerts. It's only called when there's a channel. |
+| `log($level, $message, $context)` | PSR-3's method, which `error()`, `critical()` and the others call. |
 | `getSentKey($id)` | The transient that remembers an alert was sent. Delete it to let the next one through, once a problem is fixed. |
 | `Channels\ChannelType` | An enum of the channels a site can turn on: each case's value is its setting's name, and `create()` makes the channel. |
 

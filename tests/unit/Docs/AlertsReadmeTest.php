@@ -12,6 +12,7 @@ use TheFrosty\WpUtilities\Alerts\Alert;
 use TheFrosty\WpUtilities\Alerts\Alerts;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
 use TheFrosty\WpUtilities\Alerts\Channels\Slack;
+use TheFrosty\WpUtilities\Alerts\LogLevel;
 use TheFrosty\WpUtilities\Api\Hash;
 use TheFrosty\WpUtilities\Api\TransientsTrait;
 use TheFrosty\WpUtilities\Api\WpCacheTrait;
@@ -35,6 +36,7 @@ use function remove_all_filters;
 #[CoversClass(Alerts::class)]
 #[UsesClass(Alert::class)]
 #[UsesClass(ChannelType::class)]
+#[UsesClass(LogLevel::class)]
 #[UsesClass(Slack::class)]
 #[UsesTrait(Hash::class)]
 #[UsesTrait(HooksTrait::class)]
@@ -71,7 +73,7 @@ class AlertsReadmeTest extends TestCase
 
         $this->assertCount(1, $texts, 'Once an hour.');
         $this->assertStringContainsString(
-            "*[My Plugin] The site can't send email*\nRefused: [address] Check the email plugin's settings.\n<",
+            "*[My Plugin] The site can't send email*\nRefused: [address]. Check the email plugin's settings.\n<",
             $texts[0]
         );
         $this->assertStringContainsString('options-general.php|See more>', $texts[0]);

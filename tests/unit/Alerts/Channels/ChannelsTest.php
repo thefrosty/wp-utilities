@@ -14,6 +14,7 @@ use TheFrosty\WpUtilities\Alerts\Alert;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
 use TheFrosty\WpUtilities\Alerts\Channels\Email;
 use TheFrosty\WpUtilities\Alerts\Channels\Slack;
+use TheFrosty\WpUtilities\Alerts\LogLevel;
 use TheFrosty\WpUtilities\Api\WpRemote;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use WP_Error;
@@ -29,6 +30,7 @@ use function remove_all_filters;
 #[CoversClass(Email::class)]
 #[CoversClass(Slack::class)]
 #[UsesClass(Alert::class)]
+#[UsesClass(LogLevel::class)]
 #[UsesTrait(WpRemote::class)]
 #[Group('alerts')]
 class ChannelsTest extends TestCase
@@ -98,8 +100,26 @@ class ChannelsTest extends TestCase
         $channel->send(new Alert('a', 'It broke', 'Fix it.'), 'My Plugin');
 
         $this->assertSame([
-            "*[My Plugin] &lt;!channel&gt; A &amp; B*\nFix it.\n<https://example.com/?a=1&amp;b=2%7C3|See more>",
-            "*[My Plugin] It broke*\nFix it.",
+            ":rotating_light: *[My Plugin] &lt;!channel&gt; A &amp; B*\nFix it.\n<https://example.com/?a=1&amp;b=2%7C3|See more>",
+            ":rotating_light: *[My Plugin] It broke*\nFix it.",
+        ], $texts);
+    }
+
+    /**
+     * Problems stand out from news.
+     */
+    public function testSlackHasAnIconForTheLevel(): void
+    {
+        $texts = [];
+        $this->answer('ok', $texts);
+        foreach ([LogLevel::CRITICAL, LogLevel::WARNING, LogLevel::INFO] as $level) {
+            new Slack(self::SLACK)->send(new Alert('a', 'Title', 'Body', level: $level), 'My Plugin');
+        }
+
+        $this->assertSame([
+            ":rotating_light: *[My Plugin] Title*\nBody",
+            ":warning: *[My Plugin] Title*\nBody",
+            "*[My Plugin] Title*\nBody",
         ], $texts);
     }
 

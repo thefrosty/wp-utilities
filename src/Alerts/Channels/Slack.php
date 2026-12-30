@@ -7,6 +7,7 @@ namespace TheFrosty\WpUtilities\Alerts\Channels;
 use RuntimeException;
 use SensitiveParameter;
 use TheFrosty\WpUtilities\Alerts\Alert;
+use TheFrosty\WpUtilities\Alerts\LogLevel;
 use TheFrosty\WpUtilities\Api\WpRemote;
 use function is_wp_error;
 use function sprintf;
@@ -33,6 +34,9 @@ class Slack implements Channel
 
     private const string FORMAT_LINK = "\n<%s|See more>";
     private const string FORMAT_TEXT = "*[%1\$s] %2\$s*\n%3\$s";
+
+    private const string ICON_ERROR = ':rotating_light: ';
+    private const string ICON_WARNING = ':warning: ';
 
     /**
      * What Slack answers when it took a message; otherwise it answers with the reason, such as `no_service`.
@@ -70,7 +74,7 @@ class Slack implements Channel
      */
     public function send(Alert $alert, string $source): void
     {
-        $text = sprintf(
+        $text = self::getIcon($alert->level) . sprintf(
             self::FORMAT_TEXT,
             self::escape($source),
             self::escape($alert->title),
@@ -90,6 +94,20 @@ class Slack implements Channel
         if ($answer !== self::OK) {
             throw new RuntimeException(sprintf('Slack answered "%s".', $answer));
         }
+    }
+
+    /**
+     * An emoji that sets problems apart from news.
+     * @param LogLevel $level
+     * @return string
+     */
+    private static function getIcon(LogLevel $level): string
+    {
+        return match (true) {
+            $level->isAtLeast(LogLevel::ERROR) => self::ICON_ERROR,
+            $level->isAtLeast(LogLevel::WARNING) => self::ICON_WARNING,
+            default => '',
+        };
     }
 
     /**

@@ -13,6 +13,7 @@ use TheFrosty\WpUtilities\Alerts\Alerts;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
 use TheFrosty\WpUtilities\Alerts\Channels\Email;
 use TheFrosty\WpUtilities\Alerts\Channels\Slack;
+use TheFrosty\WpUtilities\Alerts\LogLevel;
 use TheFrosty\WpUtilities\Api\Hash;
 use TheFrosty\WpUtilities\Api\TransientsTrait;
 use TheFrosty\WpUtilities\Api\WpCacheTrait;
@@ -48,6 +49,7 @@ use const HOUR_IN_SECONDS;
 #[CoversClass(Alert::class)]
 #[UsesClass(ChannelType::class)]
 #[UsesClass(Email::class)]
+#[UsesClass(LogLevel::class)]
 #[UsesClass(Slack::class)]
 #[UsesTrait(Hash::class)]
 #[UsesTrait(HooksTrait::class)]
@@ -208,7 +210,7 @@ class AlertsTest extends TestCase
 
         $this->assertSame(2, $emails, 'The email, and the alert about it.');
         $this->assertCount(1, $channel->alerts);
-        $this->assertSame('Refused: [address]', $channel->alerts[0]->body, 'Without the address in the error.');
+        $this->assertSame('Refused: [address].', $channel->alerts[0]->body, 'Without the address in the error.');
     }
 
     private static function alert(int $interval = HOUR_IN_SECONDS): Alert

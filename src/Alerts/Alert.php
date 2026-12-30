@@ -23,13 +23,15 @@ readonly class Alert
      * @param string $url Optional. The screen that shows more.
      * @param int $interval Optional. Seconds before an alert with this ID can be sent again. Default
      *  `HOUR_IN_SECONDS`; 0 sends it every time.
+     * @param LogLevel $level Optional. How bad it is. Default `LogLevel::ERROR`; use `LogLevel::INFO` for good news.
      */
     public function __construct(
         public string $id,
         public string $title,
         public string $body,
         public string $url = '',
-        public int $interval = HOUR_IN_SECONDS
+        public int $interval = HOUR_IN_SECONDS,
+        public LogLevel $level = LogLevel::ERROR
     ) {
     }
 }
