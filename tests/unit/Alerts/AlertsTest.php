@@ -143,7 +143,7 @@ class AlertsTest extends TestCase
         $previous = (string)ini_set('error_log', $log);
         $channel = new RecordingChannel();
 
-        $sent = new Alerts([new RecordingChannel(fails: true), $channel], self::SOURCE)->send(self::alert());
+        $sent = new Alerts([new RecordingChannel('Out of order.'), $channel], self::SOURCE)->send(self::alert());
         ini_set('error_log', $previous);
 
         $this->assertTrue($sent);
@@ -153,6 +153,30 @@ class AlertsTest extends TestCase
             (string)file_get_contents($log)
         );
         unlink($log);
+    }
+
+    public function testSimpleHistoryHearsAboutEveryAlert(): void
+    {
+        $previous = (string)ini_set('error_log', '/dev/null');
+        $events = [];
+        add_action('simple_history_log', static function (mixed ...$event) use (&$events): void {
+            $events[] = $event;
+        }, 10, 3);
+        $error = 'Out of order. Ask ann@example.com.';
+
+        new Alerts([new RecordingChannel(), new RecordingChannel($error)], self::SOURCE)->send(self::alert());
+        remove_all_actions('simple_history_log');
+        ini_set('error_log', $previous);
+
+        $context = ['_initiator' => 'wp', 'channel' => 'RecordingChannel', 'title' => self::alert()->title];
+        $this->assertSame([
+            ['Sent an alert to {channel}: {title}', $context, 'info'],
+            [
+                'Couldn\'t send an alert to {channel}: {title}. The reason: {error}',
+                $context + ['error' => 'Out of order. Ask [address].'],
+                'error',
+            ],
+        ], $events);
     }
 
     public function testTheChannelsComeFromTheSettings(): void

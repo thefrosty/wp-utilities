@@ -22,14 +22,14 @@ class RecordingChannel implements ChannelInterface
     /** @var string[] */
     public array $sources = [];
 
-    public function __construct(private readonly bool $fails = false)
+    public function __construct(private readonly string $error = '')
     {
     }
 
     public function send(Alert $alert, string $source): void
     {
-        if ($this->fails) {
-            throw new RuntimeException('Out of order.');
+        if ($this->error !== '') {
+            throw new RuntimeException($this->error);
         }
 
         $this->alerts[] = $alert;

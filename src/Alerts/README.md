@@ -142,20 +142,32 @@ These keys in the context are the rest of the alert, all optional:
 | `Channels\ChannelType` | An enum of the channels a site can turn on: each case's value is its setting's name, and `create()` makes the channel. |
 
 - **IDs don't clash:** each class and source has its own, so two plugins on a site can both use `mail`.
-- **Alerts never break the site:** when a channel fails, the reason is in the PHP error log and the other channels still
-  send.
+- **Alerts never break the site:** when a channel fails, the reason is [logged](#did-it-arrive) and the other channels
+  still send.
 - **No loops:** an alert that's being sent can't start itself again, such as one about email that fails to be emailed.
 
 ## Nobody waits for an alert
 
 When a visitor is waiting for a page, `send()` only puts the alert in a queue. WordPress's `shutdown` action, the very
 last thing in a request, gives the visitor their page, closes their connection, and then sends the queue. So a slow
-Slack or email service never slows a page down, and a failure is still logged. It works after a fatal error too.
+Slack or email service never slows a page down. It works after a fatal error too.
 
 - **Servers:** closing the connection first needs PHP-FPM (usual with Nginx) or LiteSpeed. On another server the page is
   sent before the alerts too, but the browser may show it as loading until they're out.
 - **WP-Cron and WP-CLI:** alerts are sent right away, because nobody is waiting.
 - **To change it:** override `isVisitorWaiting()`. Return `false` to always send right away.
+
+## Did it arrive?
+
+With the [Simple History](https://wordpress.org/plugins/simple-history/) plugin, its log shows every alert: "Sent an
+alert to Slack: …", or "Couldn't send an alert to Slack: …" with the reason. There's nothing to set up.
+
+- **The PHP error log has the failures too**, but only look there when `error_log` is set, such as by WordPress's
+  `WP_DEBUG_LOG`. Without it, PHP-FPM hands its errors to the web server along with the page, and the page is gone by the
+  time an alert is sent. So Nginx's error log doesn't have them.
+- **Nothing in either?** Then no channel is set up (`hasChannels()` is `false`): the setting isn't read, or it isn't an
+  email address or a Slack webhook. Or the same alert was sent within its interval.
+- **To log it somewhere else:** override `record()`.
 
 ## Read the settings from somewhere else
 

@@ -6,6 +6,7 @@ namespace TheFrosty\WpUtilities\Alerts;
 
 use Psr\Log\LoggerInterface;
 use Psr\Log\LoggerTrait;
+use ReflectionClass;
 use Stringable;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelInterface;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
@@ -237,6 +238,40 @@ class Alerts extends AbstractHookProvider implements LoggerInterface
     }
 
     /**
+     * Add an alert to the Simple History plugin's log, whether it was sent or not. Without the plugin, nothing happens.
+     * Override it to log somewhere else, or not at all.
+     * @param Alert $alert
+     * @param ChannelInterface $channel
+     * @param string|null $error Why it wasn't sent, or null when it was.
+     */
+    protected function record(Alert $alert, ChannelInterface $channel, ?string $error): void
+    {
+        $context = [
+            // WordPress sent it, and not whoever's request it was, such as a customer's.
+            '_initiator' => 'wp',
+            'channel' => new ReflectionClass($channel)->getShortName(),
+            'title' => $alert->title,
+        ];
+        if ($error === null) {
+            $this->doAction(
+                'simple_history_log',
+                'Sent an alert to {channel}: {title}',
+                $context,
+                LogLevel::INFO->value
+            );
+
+            return;
+        }
+
+        $this->doAction(
+            'simple_history_log',
+            'Couldn\'t send an alert to {channel}: {title}. The reason: {error}',
+            $context + ['error' => static::withoutAddresses($error)],
+            LogLevel::ERROR->value
+        );
+    }
+
+    /**
      * Give the visitor their page, and then send the alerts that waited for it.
      */
     protected function deliverQueue(): void
@@ -327,12 +362,15 @@ class Alerts extends AbstractHookProvider implements LoggerInterface
         $this->sending[$alert->id] = true;
         $source = $this->getSource();
         foreach ($this->channels as $channel) {
+            $error = null;
             try {
                 $channel->send($alert, $source);
             } catch (Throwable $exception) {
                 // An alert never breaks what it's about, or keeps the other channels from sending it.
-                error_log(sprintf('%1$s couldn\'t send an alert: %2$s', $channel::class, $exception->getMessage()));
+                $error = $exception->getMessage();
+                error_log(sprintf('%1$s couldn\'t send an alert: %2$s', $channel::class, $error));
             }
+            $this->record($alert, $channel, $error);
         }
         unset($this->sending[$alert->id]);
     }
