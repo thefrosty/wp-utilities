@@ -134,7 +134,7 @@ These keys in the context are the rest of the alert, all optional:
 |---|---|
 | `Alerts::fromEnvironment($source = '', ...$channels)` | Makes the channels that are in the settings, and adds any you give it. |
 | `new Alerts($channels, $source = '')` | The same with only your own channels. |
-| `send($alert)` | Sends to every channel. Returns `false` when there's no channel, or the alert was sent within its interval. |
+| `send($alert)` | Sends to every channel, [after the page](#nobody-waits-for-an-alert) when a visitor is waiting. Returns `false` when there's no channel, or the alert was sent within its interval. |
 | `hasChannels()` | Whether alerts go anywhere, such as to show it on a settings page. |
 | `addAlerts()` | Override it to hook your alerts. It's only called when there's a channel. |
 | `log($level, $message, $context)` | PSR-3's method, which `error()`, `critical()` and the others call. |
@@ -143,8 +143,19 @@ These keys in the context are the rest of the alert, all optional:
 
 - **IDs don't clash:** each class and source has its own, so two plugins on a site can both use `mail`.
 - **Alerts never break the site:** when a channel fails, the reason is in the PHP error log and the other channels still
-  send. Slack gets 3 seconds to answer.
+  send.
 - **No loops:** an alert that's being sent can't start itself again, such as one about email that fails to be emailed.
+
+## Nobody waits for an alert
+
+When a visitor is waiting for a page, `send()` only puts the alert in a queue. WordPress's `shutdown` action, the very
+last thing in a request, gives the visitor their page, closes their connection, and then sends the queue. So a slow
+Slack or email service never slows a page down, and a failure is still logged. It works after a fatal error too.
+
+- **Servers:** closing the connection first needs PHP-FPM (usual with Nginx) or LiteSpeed. On another server the page is
+  sent before the alerts too, but the browser may show it as loading until they're out.
+- **WP-Cron and WP-CLI:** alerts are sent right away, because nobody is waiting.
+- **To change it:** override `isVisitorWaiting()`. Return `false` to always send right away.
 
 ## Read the settings from somewhere else
 

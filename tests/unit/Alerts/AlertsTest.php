@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\Attributes\UsesTrait;
+use ReflectionMethod;
 use TheFrosty\WpUtilities\Alerts\Alert;
 use TheFrosty\WpUtilities\Alerts\Alerts;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
@@ -23,6 +24,7 @@ use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use WP_Error;
 use function add_filter;
 use function array_column;
+use function array_key_last;
 use function delete_transient;
 use function do_action;
 use function file_get_contents;
@@ -40,6 +42,7 @@ use function unlink;
 use function update_option;
 use function wp_mail;
 use const HOUR_IN_SECONDS;
+use const PHP_INT_MAX;
 
 /**
  * Class AlertsTest
@@ -178,6 +181,37 @@ class AlertsTest extends TestCase
 
         $this->assertTrue($alerts::fromEnvironment()->hasChannels());
         $this->assertInstanceOf($alerts::class, $alerts::fromEnvironment());
+    }
+
+    /**
+     * A visitor gets their page before the alerts are sent.
+     */
+    public function testAlertsWaitForTheVisitor(): void
+    {
+        $channel = new RecordingChannel();
+        $alerts = new class ([$channel], self::SOURCE) extends Alerts {
+            public bool $is_waiting = true;
+
+            protected function isVisitorWaiting(): bool
+            {
+                return $this->is_waiting;
+            }
+        };
+
+        $this->assertTrue($alerts->send(self::alert(0)));
+        $this->assertTrue($alerts->send(self::alert(0)));
+        $this->assertCount(0, $channel->alerts);
+        $this->assertSame(PHP_INT_MAX, array_key_last($GLOBALS['wp_filter']['shutdown']->callbacks));
+
+        // As at the end of the request. Not do_action(), which would run WordPress's own too.
+        (new ReflectionMethod($alerts, 'deliverQueue'))->invoke($alerts);
+        remove_all_actions('shutdown', PHP_INT_MAX);
+        $this->assertCount(2, $channel->alerts);
+
+        // Another one after that, such as about an alert's email that failed.
+        $alerts->is_waiting = false;
+        $alerts->send(self::alert(0));
+        $this->assertCount(3, $channel->alerts);
     }
 
     public function testNothingIsHookedOrSentWithoutAChannel(): void

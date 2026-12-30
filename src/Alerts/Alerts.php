@@ -15,19 +15,29 @@ use Throwable;
 use function array_values;
 use function constant;
 use function defined;
+use function did_action;
 use function Env\env;
 use function error_log;
+use function fastcgi_finish_request;
+use function function_exists;
 use function get_bloginfo;
 use function implode;
 use function is_int;
 use function is_scalar;
 use function is_string;
+use function litespeed_finish_request;
 use function preg_replace;
+use function session_status;
+use function session_write_close;
 use function sprintf;
 use function strtr;
+use function wp_doing_cron;
 use function wp_specialchars_decode;
 use const ENT_QUOTES;
 use const HOUR_IN_SECONDS;
+use const PHP_INT_MAX;
+use const PHP_SAPI;
+use const PHP_SESSION_ACTIVE;
 
 /**
  * Class Alerts
@@ -59,6 +69,12 @@ class Alerts extends AbstractHookProvider implements LoggerInterface
      * Prefix of the transients that remember which alerts were sent.
      */
     public const string TRANSIENT_PREFIX = '_wp_utilities_alert_';
+
+    /**
+     * The alerts to send once the visitor has their page.
+     * @var Alert[]
+     */
+    private array $queue = [];
 
     /**
      * The alerts being sent right now, by ID.
@@ -113,13 +129,14 @@ class Alerts extends AbstractHookProvider implements LoggerInterface
     }
 
     /**
-     * Send an alert to every channel, unless one with its ID was sent within its interval.
+     * Send an alert to every channel, unless one with its ID was sent within its interval. When a visitor is waiting
+     * for a page, it goes out once they have it.
      * @param Alert $alert
-     * @return bool Whether it was sent.
+     * @return bool Whether it's sent, now or in a moment.
      */
     public function send(Alert $alert): bool
     {
-        // An alert about email that can't be sent fails too, and must not start itself again.
+        // One that's being sent now started itself: see deliver().
         if (!$this->hasChannels() || isset($this->sending[$alert->id])) {
             return false;
         }
@@ -133,17 +150,17 @@ class Alerts extends AbstractHookProvider implements LoggerInterface
             $this->setTransient($key, $alert->id, $alert->interval);
         }
 
-        $this->sending[$alert->id] = true;
-        $source = $this->getSource();
-        foreach ($this->channels as $channel) {
-            try {
-                $channel->send($alert, $source);
-            } catch (Throwable $exception) {
-                // An alert never breaks what it's about, or keeps the other channels from sending it.
-                error_log(sprintf('%1$s couldn\'t send an alert: %2$s', $channel::class, $exception->getMessage()));
-            }
+        if (!$this->isVisitorWaiting()) {
+            $this->deliver($alert);
+
+            return true;
         }
-        unset($this->sending[$alert->id]);
+
+        if ($this->queue === []) {
+            // Last, because the visitor gets nothing after it.
+            $this->addAction('shutdown', [$this, 'deliverQueue'], PHP_INT_MAX);
+        }
+        $this->queue[] = $alert;
 
         return true;
     }
@@ -224,12 +241,53 @@ class Alerts extends AbstractHookProvider implements LoggerInterface
     }
 
     /**
+     * Give the visitor their page, and then send the alerts that waited for it.
+     */
+    protected function deliverQueue(): void
+    {
+        self::finishRequest();
+        $queue = $this->queue;
+        $this->queue = [];
+        foreach ($queue as $alert) {
+            $this->deliver($alert);
+        }
+    }
+
+    /**
+     * Whether someone is waiting for this request, so an alert has to wait for them. Nobody is on the command line, in
+     * WordPress's cron, or once the page is done.
+     * @return bool
+     */
+    protected function isVisitorWaiting(): bool
+    {
+        return PHP_SAPI !== 'cli' && !wp_doing_cron() && did_action('shutdown') === 0;
+    }
+
+    /**
      * The least bad level that `log()` sends. Override it to hear about more, or less. `send()` always sends.
      * @return LogLevel
      */
     protected function getMinimumLevel(): LogLevel
     {
         return LogLevel::ERROR;
+    }
+
+    /**
+     * Close the visitor's connection, and go on without them. PHP-FPM and LiteSpeed can do that. On another server the
+     * page has been sent by now too, but the connection stays open until the alerts are out.
+     */
+    private static function finishRequest(): void
+    {
+        // Or their next page waits for this one's session.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        }
     }
 
     /**
@@ -258,6 +316,30 @@ class Alerts extends AbstractHookProvider implements LoggerInterface
     private static function toText(mixed $value): string
     {
         return is_scalar($value) || $value instanceof Stringable ? (string)$value : '';
+    }
+
+    /**
+     * Send an alert to every channel, now.
+     * @param Alert $alert
+     */
+    private function deliver(Alert $alert): void
+    {
+        // An alert about email that can't be sent fails too, and must not start itself again.
+        if (isset($this->sending[$alert->id])) {
+            return;
+        }
+
+        $this->sending[$alert->id] = true;
+        $source = $this->getSource();
+        foreach ($this->channels as $channel) {
+            try {
+                $channel->send($alert, $source);
+            } catch (Throwable $exception) {
+                // An alert never breaks what it's about, or keeps the other channels from sending it.
+                error_log(sprintf('%1$s couldn\'t send an alert: %2$s', $channel::class, $exception->getMessage()));
+            }
+        }
+        unset($this->sending[$alert->id]);
     }
 
     /**

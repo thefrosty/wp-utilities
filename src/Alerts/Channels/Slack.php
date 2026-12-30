@@ -44,7 +44,7 @@ class Slack implements Channel
     private const string OK = 'ok';
 
     /**
-     * Seconds to wait for Slack, because a visitor may be waiting too.
+     * Seconds to wait for Slack. No visitor waits for it, but a PHP process does.
      */
     private const int TIMEOUT = 3;
 
