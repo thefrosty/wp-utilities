@@ -8,12 +8,14 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\Attributes\UsesTrait;
 use RuntimeException;
 use TheFrosty\WpUtilities\Alerts\Alert;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
 use TheFrosty\WpUtilities\Alerts\Channels\Email;
 use TheFrosty\WpUtilities\Alerts\Channels\Slack;
 use TheFrosty\WpUtilities\Alerts\LogLevel;
+use TheFrosty\WpUtilities\Api\WpRemote;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use WP_Error;
 use function add_filter;
@@ -29,6 +31,7 @@ use function remove_all_filters;
 #[CoversClass(Slack::class)]
 #[UsesClass(Alert::class)]
 #[UsesClass(LogLevel::class)]
+#[UsesTrait(WpRemote::class)]
 #[Group('alerts')]
 class ChannelsTest extends TestCase
 {
@@ -100,6 +103,23 @@ class ChannelsTest extends TestCase
             ":rotating_light: *[My Plugin] &lt;!channel&gt; A &amp; B*\nFix it.\n<https://example.com/?a=1&amp;b=2%7C3|See more>",
             ":rotating_light: *[My Plugin] It broke*\nFix it.",
         ], $texts);
+    }
+
+    /**
+     * `WpRemote`'s own timeout is shorter.
+     */
+    public function testSlackGetsWordPressDefaultTimeout(): void
+    {
+        $timeout = null;
+        add_filter('pre_http_request', static function (mixed $pre, array $args) use (&$timeout): array {
+            $timeout = $args['timeout'];
+
+            return ['response' => ['code' => 200], 'body' => 'ok'];
+        }, 10, 2);
+
+        new Slack(self::SLACK)->send(new Alert('a', 'Title', 'Body'), 'My Plugin');
+
+        $this->assertSame(5, $timeout);
     }
 
     /**

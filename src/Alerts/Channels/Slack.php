@@ -8,12 +8,12 @@ use RuntimeException;
 use SensitiveParameter;
 use TheFrosty\WpUtilities\Alerts\Alert;
 use TheFrosty\WpUtilities\Alerts\LogLevel;
+use TheFrosty\WpUtilities\Api\WpRemote;
 use function is_wp_error;
 use function sprintf;
 use function str_replace;
 use function str_starts_with;
 use function wp_json_encode;
-use function wp_remote_post;
 use function wp_remote_retrieve_body;
 
 /**
@@ -22,8 +22,10 @@ use function wp_remote_retrieve_body;
  * @see https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks
  * @package TheFrosty\WpUtilities\Alerts\Channels
  */
-readonly class Slack implements Channel
+class Slack implements Channel
 {
+
+    use WpRemote;
 
     /**
      * What every incoming webhook's URL starts with.
@@ -42,10 +44,15 @@ readonly class Slack implements Channel
     private const string OK = 'ok';
 
     /**
+     * Seconds to wait for Slack: WordPress's own default. `WpRemote` has a shorter one, for when a visitor is waiting.
+     */
+    private const int TIMEOUT = 5;
+
+    /**
      * Slack constructor.
      * @param string $webhook The incoming webhook's URL. Whoever has it can post to the channel.
      */
-    public function __construct(#[SensitiveParameter] private string $webhook)
+    public function __construct(#[SensitiveParameter] private readonly string $webhook)
     {
     }
 
@@ -78,9 +85,10 @@ readonly class Slack implements Channel
             $text .= sprintf(self::FORMAT_LINK, str_replace('|', '%7C', self::escape($alert->url)));
         }
 
-        $response = wp_remote_post($this->webhook, [
+        $response = $this->wpRemotePost($this->webhook, [
             'body' => (string)wp_json_encode(['text' => $text]),
             'headers' => ['Content-Type' => 'application/json'],
+            'timeout' => self::TIMEOUT,
         ]);
         $answer = is_wp_error($response) ? $response->get_error_message() : wp_remote_retrieve_body($response);
         if ($answer !== self::OK) {

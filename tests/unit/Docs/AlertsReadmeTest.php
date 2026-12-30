@@ -16,6 +16,7 @@ use TheFrosty\WpUtilities\Alerts\LogLevel;
 use TheFrosty\WpUtilities\Api\Hash;
 use TheFrosty\WpUtilities\Api\TransientsTrait;
 use TheFrosty\WpUtilities\Api\WpCacheTrait;
+use TheFrosty\WpUtilities\Api\WpRemote;
 use TheFrosty\WpUtilities\Plugin\HooksTrait;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use WP_Error;
@@ -41,6 +42,7 @@ use function remove_all_filters;
 #[UsesTrait(HooksTrait::class)]
 #[UsesTrait(TransientsTrait::class)]
 #[UsesTrait(WpCacheTrait::class)]
+#[UsesTrait(WpRemote::class)]
 #[Group('docs')]
 class AlertsReadmeTest extends TestCase
 {
