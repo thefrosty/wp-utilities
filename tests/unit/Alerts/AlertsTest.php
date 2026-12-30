@@ -22,9 +22,11 @@ use TheFrosty\WpUtilities\Api\WpRemote;
 use TheFrosty\WpUtilities\Plugin\HooksTrait;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use WP_Error;
+use function add_action;
 use function add_filter;
 use function array_column;
 use function array_key_last;
+use function count;
 use function delete_transient;
 use function do_action;
 use function file_get_contents;
@@ -101,6 +103,8 @@ class AlertsTest extends TestCase
     {
         $channel = new RecordingChannel();
         $alerts = new Alerts([$channel], self::SOURCE);
+        // Without alerts of its own, it works in a plugin all the same.
+        $alerts->addHooks();
 
         $this->assertTrue($alerts->send(self::alert(0)));
         $this->assertTrue($alerts->send(self::alert(0)));
@@ -184,7 +188,7 @@ class AlertsTest extends TestCase
     }
 
     /**
-     * A visitor gets their page before the alerts are sent.
+     * A visitor gets their page, and their connection is closed, before the alerts are sent.
      */
     public function testAlertsWaitForTheVisitor(): void
     {
@@ -203,9 +207,16 @@ class AlertsTest extends TestCase
         $this->assertCount(0, $channel->alerts);
         $this->assertSame(PHP_INT_MAX, array_key_last($GLOBALS['wp_filter']['shutdown']->callbacks));
 
+        require_once __DIR__ . '/finish-request.php';
+        $sent_when_finished = null;
+        add_action('wp_utilities_tests_request_finished', static function () use ($channel, &$sent_when_finished): void {
+            $sent_when_finished = count($channel->alerts);
+        });
         // As at the end of the request. Not do_action(), which would run WordPress's own too.
         (new ReflectionMethod($alerts, 'deliverQueue'))->invoke($alerts);
         remove_all_actions('shutdown', PHP_INT_MAX);
+        remove_all_actions('wp_utilities_tests_request_finished');
+        $this->assertSame(0, $sent_when_finished, 'The connection is closed first.');
         $this->assertCount(2, $channel->alerts);
 
         // Another one after that, such as about an alert's email that failed.

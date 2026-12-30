@@ -18,16 +18,13 @@ use function defined;
 use function did_action;
 use function Env\env;
 use function error_log;
-use function fastcgi_finish_request;
 use function function_exists;
 use function get_bloginfo;
 use function implode;
 use function is_int;
 use function is_scalar;
 use function is_string;
-use function litespeed_finish_request;
 use function preg_replace;
-use function session_status;
 use function session_write_close;
 use function sprintf;
 use function strtr;
@@ -37,7 +34,6 @@ use const ENT_QUOTES;
 use const HOUR_IN_SECONDS;
 use const PHP_INT_MAX;
 use const PHP_SAPI;
-use const PHP_SESSION_ACTIVE;
 
 /**
  * Class Alerts
@@ -278,15 +274,14 @@ class Alerts extends AbstractHookProvider implements LoggerInterface
      */
     private static function finishRequest(): void
     {
-        // Or their next page waits for this one's session.
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
+        // Or their next page waits for this one's session, if there is one.
+        session_write_close();
 
-        if (function_exists('fastcgi_finish_request')) {
-            fastcgi_finish_request();
-        } elseif (function_exists('litespeed_finish_request')) {
-            litespeed_finish_request();
+        foreach (['fastcgi_finish_request', 'litespeed_finish_request'] as $finish) {
+            if (function_exists($finish)) {
+                $finish();
+                break;
+            }
         }
     }
 

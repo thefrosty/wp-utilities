@@ -87,6 +87,7 @@ class LoggerTest extends TestCase
 
         $this->assertCount($is_sent ? 2 : 0, $this->channel->alerts);
         $this->assertSame($level, LogLevel::fromPsr($level)->value);
+        $this->assertSame(LogLevel::from($level), LogLevel::fromPsr(LogLevel::from($level)), 'A case works too.');
         $this->assertSame($is_sent, LogLevel::fromPsr($level)->isAtLeast(LogLevel::ERROR));
         if ($is_sent) {
             $this->assertSame($level, $this->channel->alerts[0]->level->value);
