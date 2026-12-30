@@ -175,14 +175,14 @@ protected static function getSetting(string $name): string
 
 ## Add a channel
 
-Implement `Channels\Channel`. To log a failure, throw:
+Implement `Channels\ChannelInterface`. To log a failure, throw:
 
 ```php
 use RuntimeException;
 use TheFrosty\WpUtilities\Alerts\Alert;
-use TheFrosty\WpUtilities\Alerts\Channels\Channel;
+use TheFrosty\WpUtilities\Alerts\Channels\ChannelInterface;
 
-readonly class Webhook implements Channel
+readonly class Webhook implements ChannelInterface
 {
     public function __construct(private string $url)
     {

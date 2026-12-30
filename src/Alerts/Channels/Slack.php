@@ -22,7 +22,7 @@ use function wp_remote_retrieve_body;
  * @see https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks
  * @package TheFrosty\WpUtilities\Alerts\Channels
  */
-class Slack implements Channel
+class Slack implements ChannelInterface
 {
 
     use WpRemote;
