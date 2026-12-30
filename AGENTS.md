@@ -59,6 +59,8 @@ Key files:
 - `src/Plugin/Init.php` - Hook initialization manager
 - `src/Plugin/WpHooksInterface.php` - Interface for hook providers
 - `src/Plugin/AbstractHookProvider.php` - Base class for hook providers with traits
+- `src/Alerts/Alerts.php` - Base class, and PSR-3 logger, for alerts to Slack, email or another `Channels\Channel`
+  (see `src/Alerts/README.md`, whose example `tests/unit/Docs` runs)
 
 ## Build and Linting
 
