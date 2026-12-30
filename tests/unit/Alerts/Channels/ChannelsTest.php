@@ -106,6 +106,23 @@ class ChannelsTest extends TestCase
     }
 
     /**
+     * `WpRemote`'s own timeout is shorter.
+     */
+    public function testSlackGetsWordPressDefaultTimeout(): void
+    {
+        $timeout = null;
+        add_filter('pre_http_request', static function (mixed $pre, array $args) use (&$timeout): array {
+            $timeout = $args['timeout'];
+
+            return ['response' => ['code' => 200], 'body' => 'ok'];
+        }, 10, 2);
+
+        new Slack(self::SLACK)->send(new Alert('a', 'Title', 'Body'), 'My Plugin');
+
+        $this->assertSame(5, $timeout);
+    }
+
+    /**
      * Problems stand out from news.
      */
     public function testSlackHasAnIconForTheLevel(): void

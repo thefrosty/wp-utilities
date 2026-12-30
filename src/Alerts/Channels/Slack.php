@@ -22,7 +22,7 @@ use function wp_remote_retrieve_body;
  * @see https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks
  * @package TheFrosty\WpUtilities\Alerts\Channels
  */
-class Slack implements Channel
+class Slack implements ChannelInterface
 {
 
     use WpRemote;
@@ -44,9 +44,9 @@ class Slack implements Channel
     private const string OK = 'ok';
 
     /**
-     * Seconds to wait for Slack. No visitor waits for it, but a PHP process does.
+     * Seconds to wait for Slack: WordPress's own default. `WpRemote` has a shorter one, for when a visitor is waiting.
      */
-    private const int TIMEOUT = 3;
+    private const int TIMEOUT = 5;
 
     /**
      * Slack constructor.

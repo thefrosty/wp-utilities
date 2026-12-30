@@ -14,7 +14,7 @@ use function wp_mail;
  * Emails alerts to an address, as plain text.
  * @package TheFrosty\WpUtilities\Alerts\Channels
  */
-readonly class Email implements Channel
+readonly class Email implements ChannelInterface
 {
 
     /**

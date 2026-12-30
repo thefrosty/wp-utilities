@@ -50,7 +50,7 @@ class AlertsReadmeTest extends TestCase
 
     protected function tearDown(): void
     {
-        putenv('CHANNEL_SLACK');
+        putenv('ALERT_CHANNEL_SLACK');
         remove_all_actions('wp_mail_failed');
         remove_all_filters('pre_http_request');
         delete_transient(SiteAlerts::fromEnvironment('My Plugin')->getSentKey(SiteAlerts::ID_MAIL));
@@ -65,7 +65,7 @@ class AlertsReadmeTest extends TestCase
 
             return ['response' => ['code' => 200], 'body' => 'ok'];
         }, 10, 2);
-        putenv('CHANNEL_SLACK=' . self::SLACK);
+        putenv('ALERT_CHANNEL_SLACK=' . self::SLACK);
 
         SiteAlerts::fromEnvironment('My Plugin')->addHooks();
         do_action('wp_mail_failed', new WP_Error('wp_mail_failed', 'Refused: jane@example.com.'));

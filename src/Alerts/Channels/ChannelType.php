@@ -15,15 +15,15 @@ use function is_email;
  */
 enum ChannelType: string
 {
-    case EMAIL = 'CHANNEL_EMAIL';
-    case SLACK = 'CHANNEL_SLACK';
+    case EMAIL = 'ALERT_CHANNEL_EMAIL';
+    case SLACK = 'ALERT_CHANNEL_SLACK';
 
     /**
      * Make the channel.
      * @param string $address The setting's value: an email address, or a Slack incoming webhook's URL.
-     * @return Channel|null Null when the address is empty, or isn't one for this channel.
+     * @return ChannelInterface|null Null when the address is empty, or isn't one for this channel.
      */
-    public function create(#[SensitiveParameter] string $address): ?Channel
+    public function create(#[SensitiveParameter] string $address): ?ChannelInterface
     {
         // PHPCompatibility doesn't know that an enum's methods have $this.
         // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext

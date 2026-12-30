@@ -7,11 +7,11 @@ namespace TheFrosty\WpUtilities\Alerts\Channels;
 use TheFrosty\WpUtilities\Alerts\Alert;
 
 /**
- * Interface Channel
+ * Interface ChannelInterface
  * Somewhere alerts go.
  * @package TheFrosty\WpUtilities\Alerts\Channels
  */
-interface Channel
+interface ChannelInterface
 {
 
     /**

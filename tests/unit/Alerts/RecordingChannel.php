@@ -6,14 +6,14 @@ namespace TheFrosty\WpUtilities\Tests\Alerts;
 
 use RuntimeException;
 use TheFrosty\WpUtilities\Alerts\Alert;
-use TheFrosty\WpUtilities\Alerts\Channels\Channel;
+use TheFrosty\WpUtilities\Alerts\Channels\ChannelInterface;
 
 /**
  * Class RecordingChannel
  * A channel that keeps the alerts it's sent, for the tests.
  * @package TheFrosty\WpUtilities\Tests\Alerts
  */
-class RecordingChannel implements Channel
+class RecordingChannel implements ChannelInterface
 {
 
     /** @var Alert[] */

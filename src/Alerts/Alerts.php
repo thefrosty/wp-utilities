@@ -7,7 +7,7 @@ namespace TheFrosty\WpUtilities\Alerts;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LoggerTrait;
 use Stringable;
-use TheFrosty\WpUtilities\Alerts\Channels\Channel;
+use TheFrosty\WpUtilities\Alerts\Channels\ChannelInterface;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
 use TheFrosty\WpUtilities\Api\TransientsTrait;
 use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
@@ -38,8 +38,8 @@ use const PHP_SAPI;
 /**
  * Class Alerts
  * Tells the people running a site about problems, without them having to look: in Slack, by email, or in any other
- * `Channel`. The same problem is sent at most once an hour (see `Alert::$interval`), so a run of failures is one
- * message.
+ * `ChannelInterface`. The same problem is sent at most once an hour (see `Alert::$interval`), so a run of failures is
+ * one message.
  *
  * Extend it and hook the plugin's alerts in `addAlerts()`, or call `send()` from anywhere. It's a PSR-3 logger too, so
  * code that logs to one can send alerts. See src/Alerts/README.md.
@@ -80,7 +80,7 @@ class Alerts extends AbstractHookProvider implements LoggerInterface
 
     /**
      * Alerts constructor.
-     * @param Channel[] $channels Where alerts go. Without one, nothing is hooked or sent.
+     * @param ChannelInterface[] $channels Where alerts go. Without one, nothing is hooked or sent.
      * @param string $source Optional. Who the alerts are from, such as the plugin's name. Default: the site's name.
      */
     public function __construct(private readonly array $channels, private readonly string $source = '')
@@ -90,10 +90,10 @@ class Alerts extends AbstractHookProvider implements LoggerInterface
     /**
      * Alerts that go to the channels in the site's settings (see `ChannelType`), and to any others given.
      * @param string $source Optional. Who the alerts are from, such as the plugin's name. Default: the site's name.
-     * @param Channel ...$channels Optional. More channels.
+     * @param ChannelInterface ...$channels Optional. More channels.
      * @return static
      */
-    public static function fromEnvironment(string $source = '', Channel ...$channels): static
+    public static function fromEnvironment(string $source = '', ChannelInterface ...$channels): static
     {
         foreach (ChannelType::cases() as $type) {
             $channel = $type->create(static::getSetting($type->value));
