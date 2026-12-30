@@ -8,14 +8,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\UsesClass;
-use PHPUnit\Framework\Attributes\UsesTrait;
 use RuntimeException;
 use TheFrosty\WpUtilities\Alerts\Alert;
 use TheFrosty\WpUtilities\Alerts\Channels\ChannelType;
 use TheFrosty\WpUtilities\Alerts\Channels\Email;
 use TheFrosty\WpUtilities\Alerts\Channels\Slack;
 use TheFrosty\WpUtilities\Alerts\LogLevel;
-use TheFrosty\WpUtilities\Api\WpRemote;
 use TheFrosty\WpUtilities\Tests\Plugin\Framework\TestCase;
 use WP_Error;
 use function add_filter;
@@ -31,7 +29,6 @@ use function remove_all_filters;
 #[CoversClass(Slack::class)]
 #[UsesClass(Alert::class)]
 #[UsesClass(LogLevel::class)]
-#[UsesTrait(WpRemote::class)]
 #[Group('alerts')]
 class ChannelsTest extends TestCase
 {

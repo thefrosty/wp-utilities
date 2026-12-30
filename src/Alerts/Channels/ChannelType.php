@@ -15,8 +15,8 @@ use function is_email;
  */
 enum ChannelType: string
 {
-    case EMAIL = 'CHANNEL_EMAIL';
-    case SLACK = 'CHANNEL_SLACK';
+    case EMAIL = 'ALERT_CHANNEL_EMAIL';
+    case SLACK = 'ALERT_CHANNEL_SLACK';
 
     /**
      * Make the channel.

@@ -12,11 +12,11 @@ hooked or sent, so a local site stays quiet.
 
 | Setting | What it is |
 |---|---|
-| `CHANNEL_EMAIL` | An email address. |
-| `CHANNEL_SLACK` | A Slack [incoming webhook](#set-up-slack) (`https://hooks.slack.com/…`). Whoever has it can post to the channel, so keep it a secret. |
+| `ALERT_CHANNEL_EMAIL` | An email address. |
+| `ALERT_CHANNEL_SLACK` | A Slack [incoming webhook](#set-up-slack) (`https://hooks.slack.com/…`). Whoever has it can post to the channel, so keep it a secret. |
 
 ```php
-define('CHANNEL_EMAIL', 'you@example.com');
+define('ALERT_CHANNEL_EMAIL', 'you@example.com');
 ```
 
 Use Slack too, if you can: when email is down, an alert about it can't arrive by email.
@@ -192,7 +192,6 @@ readonly class Webhook implements Channel
     {
         $response = wp_remote_post($this->url, [
             'body' => ['title' => "[$source] $alert->title", 'text' => $alert->body, 'link' => $alert->url],
-            'timeout' => 3,
         ]);
 
         if (is_wp_error($response)) {
@@ -212,4 +211,4 @@ SiteAlerts::fromEnvironment('My Plugin', new Webhook('https://example.com/hook')
 
 1. Create an app at [api.slack.com/apps](https://api.slack.com/apps), from scratch, in your workspace.
 2. Under **Incoming Webhooks**, turn them on, click **Add New Webhook**, and choose the channel.
-3. Copy the webhook's URL into `CHANNEL_SLACK`.
+3. Copy the webhook's URL into `ALERT_CHANNEL_SLACK`.
