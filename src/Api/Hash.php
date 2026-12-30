@@ -49,6 +49,11 @@ trait Hash
     private const string KEY_CONSTANT = 'WP_UTILITIES_ENCRYPTION_KEY';
 
     /**
+     * The length, in bytes, of the AES-256-GCM authentication tag in a `v2::` value.
+     */
+    private const int TAG_LENGTH = 16;
+
+    /**
      * Decrypt a string.
      * @param string $data The encrypted string value.
      * @param string|null $encryption_key
@@ -137,7 +142,16 @@ trait Hash
         $key = self::deriveKey($encryption_key ?? self::getEncryptionKey());
         $nonce = random_bytes(openssl_cipher_iv_length(self::getAeadCipher()));
         $tag = '';
-        $ciphertext = openssl_encrypt((string)$data, self::getAeadCipher(), $key, OPENSSL_RAW_DATA, $nonce, $tag);
+        $ciphertext = openssl_encrypt(
+            (string)$data,
+            self::getAeadCipher(),
+            $key,
+            OPENSSL_RAW_DATA,
+            $nonce,
+            $tag,
+            '',
+            self::TAG_LENGTH
+        );
         if ($ciphertext === false) {
             throw new RuntimeException('Could not encrypt the data.');
         }
@@ -199,8 +213,9 @@ trait Hash
     }
 
     /**
-     * Get our defined CIPHER, with fallback for legacy installs.
-     * Only used to decrypt values written before the `v2::` format.
+     * Get our defined CIPHER (AES-256-CBC), with fallback for legacy installs.
+     * Never used for new `v2::` values (AES-256-GCM). It decrypts values written before the `v2::` format, and is the
+     * cipher of the opt-in Illuminate Encrypter (`wp_utilities_use_encrypter_package`), which adds an HMAC to it.
      * @return string
      */
     private static function getCipher(): string
@@ -246,13 +261,13 @@ trait Hash
     {
         $raw = base64_decode(substr($data, strlen(self::getVersionPrefix())), true);
         $nonce_length = openssl_cipher_iv_length(self::getAeadCipher());
-        if ($raw === false || strlen($raw) < $nonce_length + 16) {
+        if ($raw === false || strlen($raw) < $nonce_length + self::TAG_LENGTH) {
             return false;
         }
 
         $nonce = substr($raw, 0, $nonce_length);
-        $tag = substr($raw, $nonce_length, 16);
-        $ciphertext = substr($raw, $nonce_length + 16);
+        $tag = substr($raw, $nonce_length, self::TAG_LENGTH);
+        $ciphertext = substr($raw, $nonce_length + self::TAG_LENGTH);
 
         return openssl_decrypt(
             $ciphertext,
